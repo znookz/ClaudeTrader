@@ -1,0 +1,22 @@
+# smc_choch_ob: CHoCH + Order Block retest. Definitions and pre-registered criteria: spec.md
+profile = "intraday"
+htf_bias = true
+
+swing_window = 5
+ob_search_bars = 3
+entry_fraction = 0.5
+sl_buffer_atr = 0.1
+rr = 2.0
+expiry_bars = 16
+atr_period = 14
+
+# H1 regime used as the higher-timeframe bias (same definition as ema_pullback).
+ema_fast_period = 20
+ema_slow_period = 50
+slope_bars = 3
+# Structure and regime lengths are not varied in the parameter-sensitivity test.
+sensitivity_exclude = ["ema_fast_period", "ema_slow_period", "slope_bars"]
+
+[timeframes]
+direction = "H1"
+signal = "M15"

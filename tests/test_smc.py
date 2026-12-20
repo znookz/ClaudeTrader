@@ -1,0 +1,177 @@
+import unittest
+
+import numpy as np
+import pandas as pd
+
+from tests.test_orb import h1_for
+from tools.analysis.indicators import atr
+from tools.strategy.base import validate_signals
+from tools.strategy.checks import check_no_lookahead
+from tools.strategy.loader import load_params, load_strategy
+from tools.strategy.smc import find_choch_events, generate_choch_ob_signals, generate_fvg_signals
+
+CHOCH_PARAMS = {**load_params("smc_choch_ob"), "htf_bias": False, "swing_window": 2}
+FVG_PARAMS = {**load_params("smc_fvg"), "htf_bias": False}
+LONG, SHORT = 1, -1
+
+
+def zigzag(waypoints, start="2024-01-10 08:00") -> pd.DataFrame:
+    """(bar 番号, 価格) の折れ線を M15 にする。天井・底が同値にならないよう、後の bar ほど高値を高く/安値を低くする。"""
+    idx, px = zip(*waypoints)
+    close = np.interp(np.arange(idx[-1] + 1), idx, px)
+    open_ = np.concatenate([[close[0]], close[:-1]])
+    n = len(close)
+    return pd.DataFrame({
+        "time": pd.date_range(start, periods=n, freq="15min", tz="UTC"), "open": open_,
+        "high": np.maximum(open_, close) + 0.3 + 0.01 * np.arange(n),
+        "low": np.minimum(open_, close) - 0.3 - 0.01 * np.arange(n), "close": close, "spread": 10,
+    })
+
+
+def candles(rows, lead_in=20, start="2024-01-10 08:00") -> pd.DataFrame:
+    """平らな導入部（ATR が小さく安定）の後に、(open, high, low, close) の行を並べる。"""
+    flat = [(100.0, 100.3, 99.7, 100.0)] * lead_in
+    data = np.array(flat + list(rows), dtype=float)
+    return pd.DataFrame({
+        "time": pd.date_range(start, periods=len(data), freq="15min", tz="UTC"),
+        "open": data[:, 0], "high": data[:, 1], "low": data[:, 2], "close": data[:, 3], "spread": 10,
+    })
+
+
+BEARISH_THEN_BREAK = [(0, 110), (5, 120), (10, 100), (15, 115), (20, 95), (25, 118), (30, 118)]
+BULLISH_THEN_BREAK = [(0, 110), (5, 100), (10, 120), (15, 105), (20, 125), (25, 100), (30, 100)]
+
+
+class ChochTest(unittest.TestCase):
+    def test_bullish_choch_after_lower_highs_and_lower_lows(self):
+        m15 = zigzag(BEARISH_THEN_BREAK)
+        events = find_choch_events(m15, 2)
+        longs = [e for e in events if e[1] == LONG]
+        self.assertEqual(len(longs), 1)
+        t, _, origin = longs[0]
+        self.assertGreater(t, 20)
+        self.assertEqual(m15["low"].iloc[origin], m15["low"].iloc[origin - 2: origin + 3].min())  # 起点は局所の底
+        self.assertGreater(m15["close"].iloc[t], 115)                                              # 直近の戻り高値を終値で上抜け
+
+    def test_bearish_choch_after_higher_highs_and_higher_lows(self):
+        events = find_choch_events(zigzag(BULLISH_THEN_BREAK), 2)
+        self.assertEqual([e[1] for e in events], [SHORT])
+
+    def test_no_choch_while_the_structure_simply_continues(self):
+        up = [(0, 100), (5, 110), (10, 105), (15, 120), (20, 112), (25, 130), (30, 130)]  # 切り上がりが続くだけ
+        self.assertEqual(find_choch_events(zigzag(up), 2), [])
+
+    def test_a_swing_is_only_used_after_it_is_confirmed(self):
+        m15 = zigzag(BEARISH_THEN_BREAK)
+        full = find_choch_events(m15, 2)
+        cut = find_choch_events(m15.iloc[:full[0][0] + 1], 2)
+        self.assertEqual(cut, full)           # 発生 bar までのデータだけでも同じ判定
+        self.assertEqual(find_choch_events(m15.iloc[:full[0][0]], 2), [])  # 1 本前までなら出ない
+
+    def test_order_block_limit_order_geometry(self):
+        m15 = zigzag(BEARISH_THEN_BREAK)
+        sig = generate_choch_ob_signals(h1_for(m15), m15, CHOCH_PARAMS)
+        self.assertEqual(validate_signals(sig, m15), [])
+        row = sig[sig["enter_long"]].iloc[0]
+        self.assertEqual(row["entry_type"], "limit")
+        # stop は OB の安値から ATR バッファ分だけ下、limit は OB の中ほど（= stop より上、現在値より下）
+        self.assertLess(row["stop_price"], row["entry_price"])
+        self.assertLess(row["entry_price"], m15["close"].loc[row.name])
+        self.assertAlmostEqual(row["stop_distance"], row["entry_price"] - row["stop_price"])
+        self.assertAlmostEqual(row["take_profit_distance"], CHOCH_PARAMS["rr"] * row["stop_distance"])
+        self.assertIn("CHoCH", row["entry_reason"])
+
+    def test_htf_bias_blocks_signals_without_an_h1_trend(self):
+        m15 = zigzag(BEARISH_THEN_BREAK)
+        flat_h1 = h1_for(m15)  # 値動きのない H1 = トレンドなし
+        blocked = generate_choch_ob_signals(flat_h1, m15, {**CHOCH_PARAMS, "htf_bias": True})
+        self.assertFalse(blocked["enter_long"].any() or blocked["enter_short"].any())
+
+    def test_signals_outside_the_session_are_ignored(self):
+        m15 = zigzag(BEARISH_THEN_BREAK, start="2024-01-10 20:00")
+        sig = generate_choch_ob_signals(h1_for(m15), m15, CHOCH_PARAMS)
+        self.assertFalse(sig["enter_long"].any() or sig["enter_short"].any())
+
+    def test_diagnostics_add_up(self):
+        m15 = zigzag(BEARISH_THEN_BREAK)
+        diag = {}
+        sig = generate_choch_ob_signals(h1_for(m15), m15, CHOCH_PARAMS, diag)
+        self.assertEqual(diag["accepted"], int(sig["enter_long"].sum() + sig["enter_short"].sum()))
+        self.assertEqual(diag["choch_events"], diag["accepted"] + diag["blocked_by_session_or_bias"] + diag["no_order_block"] + diag["bad_geometry"])
+
+
+class FvgTest(unittest.TestCase):
+    BULL = [(100.0, 100.3, 99.7, 100.0),   # 1 本目
+            (100.2, 103.2, 100.0, 103.0),  # impulse（陽線、実体 2.8）
+            (103.0, 104.0, 101.0, 103.6)]  # 3 本目の安値 101.0 > 1 本目の高値 100.3 => ギャップ
+
+    def test_bullish_gap_gives_limit_in_the_gap_with_stop_below_the_impulse(self):
+        m15 = candles(self.BULL)
+        sig = generate_fvg_signals(h1_for(m15), m15, FVG_PARAMS)
+        self.assertEqual(validate_signals(sig, m15), [])
+        row = sig[sig["enter_long"]].iloc[0]
+        i = row.name
+        a = float(atr(m15, 14).iloc[i - 1])
+        self.assertAlmostEqual(row["entry_price"], 101.0 - 0.5 * (101.0 - 100.3))
+        self.assertAlmostEqual(row["stop_price"], 100.0 - 0.1 * a)
+        self.assertAlmostEqual(row["take_profit_distance"], 2.0 * (row["entry_price"] - row["stop_price"]))
+        self.assertEqual(row["entry_type"], "limit")
+
+    def test_bearish_gap_mirrors(self):
+        rows = [(100.0, 100.3, 99.7, 100.0), (99.8, 100.0, 96.8, 97.0), (97.0, 99.0, 96.0, 96.4)]
+        m15 = candles(rows)
+        row = generate_fvg_signals(h1_for(m15), m15, FVG_PARAMS).pipe(lambda s: s[s["enter_short"]]).iloc[0]
+        self.assertAlmostEqual(row["entry_price"], 99.0 + 0.5 * (99.7 - 99.0))  # ギャップ [99.0, 99.7] の下端から半分上
+        self.assertGreater(row["stop_price"], row["entry_price"])
+
+    def test_overlapping_candles_are_not_a_gap(self):
+        rows = [self.BULL[0], self.BULL[1], (103.0, 104.0, 100.2, 103.6)]  # 3 本目の安値 100.2 < 1 本目の高値
+        m15 = candles(rows)
+        self.assertFalse(generate_fvg_signals(h1_for(m15), m15, FVG_PARAMS)["enter_long"].any())
+
+    def test_weak_impulse_or_tiny_gap_is_ignored(self):
+        weak = [self.BULL[0], (100.2, 100.8, 100.0, 100.7), (100.7, 101.2, 100.4, 101.0)]  # 実体 0.5 < ATR
+        tiny = [self.BULL[0], self.BULL[1], (103.0, 104.0, 100.35, 103.6)]                 # ギャップ 0.05 < 0.3 ATR
+        for rows in (weak, tiny):
+            m15 = candles(rows)
+            self.assertFalse(generate_fvg_signals(h1_for(m15), m15, FVG_PARAMS)["enter_long"].any())
+
+    def test_htf_bias_and_session_gates(self):
+        m15 = candles(self.BULL)
+        self.assertFalse(generate_fvg_signals(h1_for(m15), m15, {**FVG_PARAMS, "htf_bias": True})["enter_long"].any())
+        late = candles(self.BULL, start="2024-01-10 20:30")
+        self.assertFalse(generate_fvg_signals(h1_for(late), late, FVG_PARAMS)["enter_long"].any())
+
+
+class ContractAndLookaheadTest(unittest.TestCase):
+    def frame(self, days=60, seed=8):
+        rng = np.random.default_rng(seed)
+        n = days * 96
+        close = 2000 + np.cumsum(rng.normal(0, 1.2, n))
+        open_ = np.concatenate([[close[0]], close[:-1]])
+        return pd.DataFrame({
+            "time": pd.date_range("2024-01-02", periods=n, freq="15min", tz="UTC"), "open": open_,
+            "high": np.maximum(open_, close) + np.abs(rng.normal(0, 0.4, n)),
+            "low": np.minimum(open_, close) - np.abs(rng.normal(0, 0.4, n)), "close": close, "spread": 20,
+        })
+
+    def test_both_strategies_satisfy_the_contract_and_have_no_lookahead(self):
+        m15 = self.frame()
+        for name, params in (("smc_choch_ob", CHOCH_PARAMS), ("smc_fvg", FVG_PARAMS)):
+            module = load_strategy(name)
+            sig = module.generate_signals(h1_for(m15), m15, params)
+            self.assertEqual(validate_signals(sig, m15), [], name)
+            self.assertTrue((sig["enter_long"] | sig["enter_short"]).sum() > 0, name)
+            problems = check_no_lookahead(module.generate_signals, h1_for(m15), m15, params, 1.0, 0.25)
+            self.assertEqual(problems, [], name)
+
+    def test_shipped_params_load_with_intraday_profile_and_h1_m15(self):
+        for name in ("smc_choch_ob", "smc_fvg"):
+            params = load_params(name)
+            self.assertEqual((params["timeframes"]["direction"], params["timeframes"]["signal"]), ("H1", "M15"))
+            self.assertTrue(params["htf_bias"])
+            self.assertIn("session_start_utc", params["intraday"])
+
+
+if __name__ == "__main__":
+    unittest.main()
