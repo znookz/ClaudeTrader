@@ -1,0 +1,34 @@
+# Owned by technical-analyst. Read by tools/analysis.
+
+[timeframes]
+direction = "D1"
+signal = "H4"
+
+[trend]
+ema_fast = 50
+ema_slow = 200
+adx_period = 14
+# ADX at or above this = trending; below = range.
+adx_trend_above = 25
+
+[volatility]
+atr_period = 14
+# Number of direction-timeframe bars used to rank the current ATR.
+percentile_lookback_bars = 252
+low_percentile = 25
+high_percentile = 75
+
+[levels]
+# A pivot needs this many lower/higher bars on each side. Confirmed only after that many later bars.
+pivot_window = 5
+# Pivots closer than this many ATR (direction timeframe) merge into one level.
+cluster_atr_multiple = 0.5
+# Pivots are taken from the most recent N bars of each timeframe.
+lookback_bars_direction = 250
+lookback_bars_signal = 500
+max_levels_per_side = 4
+
+# Psychological round-number spacing per symbol.
+[levels.round_step]
+XAUUSD = 50
+EURUSD = 0.01

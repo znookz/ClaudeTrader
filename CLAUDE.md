@@ -30,6 +30,9 @@ Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
 - No new dependencies without user instruction.
 - Backtest results are invalid unless spread, swap and slippage are modeled.
 
+## Lessons
+- Read `llm-docs/lessons.md` before coding. When a mistake is found and fixed, append an entry (Problem -> Cause -> Handling).
+
 ## Layout
 - `data/` price and calendar data (`data/raw/` is not committed)
 - `strategies/` strategy code and specs
