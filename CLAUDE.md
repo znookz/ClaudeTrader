@@ -1,0 +1,41 @@
+# ClaudeTrader
+
+Multi-agent trading team. Workspace for data, strategies, backtests and the execution bot.
+
+## Scope (current)
+- Market: XAUUSD (primary), EURUSD (control instrument). Forex/CFD via MT5.
+- Style: Swing. D1 = direction, H4 = signal. Day trading is a later phase.
+- Language: Python.
+- Mode: demo / paper only. Live trading requires an explicit user instruction in chat.
+
+## Team
+Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
+
+| Agent | Role |
+|---|---|
+| lead-trader | Routes tasks, merges team views into a trade plan |
+| data-engineer | Fetches, cleans, stores price data |
+| technical-analyst | Price action, trend, support/resistance |
+| news-macro-analyst | News, economic calendar, macro drivers of gold |
+| strategy-developer | Designs and codes strategies |
+| backtester | Tests with spread/swap/slippage; checks overfit and look-ahead bias |
+| risk-manager | Position sizing, drawdown limits; has veto |
+| execution-engineer | Builds and runs the order bot |
+
+## Hard Rules
+- The bot never sends a live order without risk-manager approval.
+- Default execution mode is paper/demo. Never switch to live on your own.
+- No hardcoded limits, symbols or timeframes in code; read them from `config/`.
+- Secrets (API keys, account numbers) live only in `.env`. Never print or commit them.
+- No new dependencies without user instruction.
+- Backtest results are invalid unless spread, swap and slippage are modeled.
+
+## Layout
+- `data/` price and calendar data (`data/raw/` is not committed)
+- `strategies/` strategy code and specs
+- `backtests/` backtest code and reports
+- `bot/` execution bot
+- `journal/` trade logs and reviews
+- `config/` risk limits, symbols, timeframes
+- `llm-docs/` LLM-facing reference (English, must start with a `trigger:` line)
+- `docs/` human-facing docs (Japanese)
