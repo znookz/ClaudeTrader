@@ -30,5 +30,5 @@ max_levels_per_side = 4
 
 # Psychological round-number spacing per symbol.
 [levels.round_step]
-XAUUSD = 50
-EURUSD = 0.01
+XAUUSDm = 50
+EURUSDm = 0.01

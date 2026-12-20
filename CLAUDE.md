@@ -3,7 +3,7 @@
 Multi-agent trading team. Workspace for data, strategies, backtests and the execution bot.
 
 ## Scope (current)
-- Market: XAUUSD (primary), EURUSD (control instrument). Forex/CFD via MT5.
+- Market: gold (primary), EURUSD (control instrument). Forex/CFD via MT5. Broker symbols are `XAUUSDm` / `EURUSDm` (Exness demo, server time UTC); skills say XAUUSD for the instrument, config uses the broker names.
 - Style: Swing. D1 = direction, H4 = signal. Day trading is a later phase.
 - Language: Python.
 - Mode: demo / paper only. Live trading requires an explicit user instruction in chat.

@@ -1,0 +1,38 @@
+# Owned by execution-engineer. Read by tools/execution.
+
+[mode]
+# "demo" or "live". Live is NOT enabled: only the user may change this and [live].
+mode = "demo"
+
+[live]
+# Live also needs TRADING_MODE=live in .env and a real account. Left false.
+enabled = false
+
+[run]
+symbol = "XAUUSDm"
+strategy = "donchian_trend"
+# Identifies this bot's positions on the account.
+magic = 20260101
+poll_seconds = 60
+# An entry signal older than this (since its bar closed) is ignored (e.g. after downtime).
+max_signal_age_minutes = 60
+# History pulled each step (calendar days). Indicators need a long D1 history.
+history_days_direction = 900
+history_days_signal = 300
+# Orders are blocked unless the strategy's latest backtest (same params) reached CRITERIA_MET.
+require_backtest_pass = true
+# Entries are blocked when data/events/events.json is missing (news risk unknown).
+require_event_calendar = true
+
+[orders]
+max_deviation_points = 30
+# Tried in this order until the broker accepts the fill mode.
+filling_modes = ["IOC", "FOK", "RETURN"]
+comment_prefix = "ClaudeTrader"
+
+[files]
+bot_state = "journal/bot_state.json"
+trades_csv = "journal/trades.csv"
+event_log = "journal/bot_log.jsonl"
+# Create this file to stop all new entries immediately.
+halt_file = "journal/HALT"

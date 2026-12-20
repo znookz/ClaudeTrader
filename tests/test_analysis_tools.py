@@ -5,6 +5,7 @@ import pandas as pd
 
 from tools.analysis import levels
 from tools.analysis.config import load_analysis_config
+from tools.data.config import load_market_config
 from tools.analysis.indicators import adx, atr, pivots
 from tools.analysis.report import (
     ALIGNED, CONFLICT, MIXED, REGIME_HIGH, TREND_DOWN, TREND_RANGE, TREND_UP,
@@ -12,6 +13,7 @@ from tools.analysis.report import (
 )
 
 CFG = load_analysis_config()
+XAU_SYMBOL = load_market_config()["market"]["symbols"][0]
 BARS = 600
 
 
@@ -115,7 +117,7 @@ class AnalyzeTest(unittest.TestCase):
     def test_end_to_end_structure(self):
         d1 = make_df(trending(2.0), "D")
         h4 = make_df(trending(0.5, n=1500, seed=3), "4h")
-        view = analyze("XAUUSD", d1, h4, CFG)
+        view = analyze(XAU_SYMBOL, d1, h4, CFG)
         price = view["signal"]["close"]
         self.assertTrue(all(l["price"] < price for l in view["levels"]["support"]))
         self.assertTrue(all(l["price"] >= price for l in view["levels"]["resistance"]))
@@ -125,7 +127,7 @@ class AnalyzeTest(unittest.TestCase):
     def test_too_few_bars_rejected(self):
         short = make_df(trending(1.0, n=50), "D")
         with self.assertRaises(ValueError):
-            analyze("XAUUSD", short, short, CFG)
+            analyze(XAU_SYMBOL, short, short, CFG)
 
 
 if __name__ == "__main__":

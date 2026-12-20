@@ -1,0 +1,201 @@
+{
+  "strategy": "donchian_trend",
+  "symbol": "XAUUSDm",
+  "params": {
+    "entry_window": 20,
+    "exit_window": 10,
+    "atr_period": 14,
+    "stop_atr_multiple": 2.5,
+    "trend": {
+      "ema_fast": 50,
+      "ema_slow": 200,
+      "adx_period": 14,
+      "adx_trend_above": 25
+    },
+    "timeframes": {
+      "direction": "D1",
+      "signal": "H4"
+    },
+    "timeframe_hours": {
+      "D1": 24,
+      "H4": 4,
+      "H1": 1,
+      "M15": 0.25
+    }
+  },
+  "params_hash": "1d0567103fae",
+  "generated_at_utc": "2026-12-20T14:12:07.018944+00:00",
+  "data": {
+    "h4_bars": 15694,
+    "first_bar": "2016-12-21T00:00:00+00:00",
+    "last_bar": "2026-12-18T20:00:00+00:00",
+    "in_sample_end": "2024-01-10T16:00:00+00:00"
+  },
+  "assumptions": {
+    "fill": "\u6b21\u306e H4 \u59cb\u5024\u3002\u8cb7\u3044\u306f ask\u3001\u58f2\u308a\u306f bid",
+    "costs": {
+      "slippage_spread_multiple": 0.5,
+      "stop_slippage_spread_multiple": 1.0,
+      "commission_points_round_turn": 0,
+      "rollover_hour_utc": 21,
+      "swap_mode_points": 1,
+      "stress_multiplier": 2
+    },
+    "swap_points_long": -468.3,
+    "swap_points_short": 0.0,
+    "news_blackout_applied": false,
+    "risk_per_trade_pct_for_equity_only": 0.5
+  },
+  "in_sample": {
+    "trades": 57,
+    "win_rate": 0.298,
+    "expectancy_r": 0.1155,
+    "total_r": 6.586,
+    "profit_factor": 1.22,
+    "max_drawdown_r": 9.061,
+    "max_drawdown_pct": 4.45,
+    "final_equity_multiple": 1.0298,
+    "avg_cost_r": 0.1291,
+    "gross_total_r": 13.946,
+    "avg_bars_held": 23.1,
+    "stopped_out_share": 0.316
+  },
+  "consistency": [
+    {
+      "start": "2016-12-21T00:00:00+00:00",
+      "end": "2018-05-20T08:00:00+00:00",
+      "trades": 0,
+      "net_r": 0.0
+    },
+    {
+      "start": "2018-05-20T08:00:00+00:00",
+      "end": "2019-10-17T16:00:00+00:00",
+      "trades": 20,
+      "net_r": -0.059
+    },
+    {
+      "start": "2019-10-17T16:00:00+00:00",
+      "end": "2021-03-16T00:00:00+00:00",
+      "trades": 11,
+      "net_r": 15.706
+    },
+    {
+      "start": "2021-03-16T00:00:00+00:00",
+      "end": "2022-08-13T08:00:00+00:00",
+      "trades": 8,
+      "net_r": -3.927
+    },
+    {
+      "start": "2022-08-13T08:00:00+00:00",
+      "end": "2024-01-10T16:00:00+00:00",
+      "trades": 18,
+      "net_r": -5.134
+    }
+  ],
+  "stress": {
+    "trades": 57,
+    "win_rate": 0.281,
+    "expectancy_r": -0.033,
+    "total_r": -1.879,
+    "profit_factor": 0.946,
+    "max_drawdown_r": 11.387,
+    "max_drawdown_pct": 5.56,
+    "final_equity_multiple": 0.9874,
+    "avg_cost_r": 0.2874,
+    "gross_total_r": 14.502,
+    "avg_bars_held": 23.1,
+    "stopped_out_share": 0.316
+  },
+  "sensitivity": {
+    "variants": [
+      {
+        "param": "entry_window",
+        "value": 15,
+        "trades": 63,
+        "profit_factor": 1.074,
+        "expectancy_r": 0.0419
+      },
+      {
+        "param": "entry_window",
+        "value": 25,
+        "trades": 52,
+        "profit_factor": 1.248,
+        "expectancy_r": 0.1311
+      },
+      {
+        "param": "exit_window",
+        "value": 8,
+        "trades": 60,
+        "profit_factor": 1.161,
+        "expectancy_r": 0.0862
+      },
+      {
+        "param": "exit_window",
+        "value": 12,
+        "trades": 53,
+        "profit_factor": 1.231,
+        "expectancy_r": 0.1297
+      },
+      {
+        "param": "atr_period",
+        "value": 10,
+        "trades": 56,
+        "profit_factor": 1.283,
+        "expectancy_r": 0.1468
+      },
+      {
+        "param": "atr_period",
+        "value": 18,
+        "trades": 57,
+        "profit_factor": 1.212,
+        "expectancy_r": 0.1114
+      },
+      {
+        "param": "stop_atr_multiple",
+        "value": 1.875,
+        "trades": 64,
+        "profit_factor": 1.118,
+        "expectancy_r": 0.0789
+      },
+      {
+        "param": "stop_atr_multiple",
+        "value": 3.125,
+        "trades": 56,
+        "profit_factor": 1.128,
+        "expectancy_r": 0.0597
+      }
+    ],
+    "positive_share": 1.0
+  },
+  "controls": {
+    "EURUSDm": {
+      "trades": 48,
+      "win_rate": 0.271,
+      "expectancy_r": -0.3174,
+      "total_r": -15.235,
+      "profit_factor": 0.474,
+      "max_drawdown_r": 19.93,
+      "max_drawdown_pct": 9.51,
+      "final_equity_multiple": 0.9258,
+      "avg_cost_r": 0.0514,
+      "gross_total_r": -12.768,
+      "avg_bars_held": 21.0,
+      "stopped_out_share": 0.458
+    }
+  },
+  "holdout": {
+    "run": false
+  },
+  "profitable_window_share": 0.2,
+  "verdict": {
+    "status": "FAIL",
+    "fails": [
+      "\u9ed2\u5b57\u533a\u9593\u306e\u5272\u5408 20% < 60%",
+      "\u30b3\u30b9\u30c82\u500d\u3067 PF 0.946 < 1.0",
+      "\u7d4c\u6e08\u6307\u6a19 blackout \u672a\u9069\u7528\uff08data/events/events.json \u304c\u306a\u3044\uff09"
+    ],
+    "warnings": [
+      "\u5bfe\u7167 EURUSDm \u3067 PF 0.474\uff08\u3053\u306e\u6226\u7565\u306f\u5bfe\u8c61 symbol \u56fa\u6709\u306e\u53ef\u80fd\u6027\uff09"
+    ]
+  }
+}

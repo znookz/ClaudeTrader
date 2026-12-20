@@ -6,3 +6,8 @@ __pycache__/
 *.pyc
 .venv/
 journal/risk_state.json
+journal/bot_state.json
+journal/bot_log.jsonl
+journal/trades.csv
+journal/HALT
+journal/reports/

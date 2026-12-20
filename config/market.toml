@@ -1,7 +1,7 @@
 # Owned by data-engineer. Read by tools/data.
 
 [market]
-symbols = ["XAUUSD", "EURUSD"]
+symbols = ["XAUUSDm", "EURUSDm"]
 timeframes = ["D1", "H4"]
 history_years = 10
 data_dir = "data"
@@ -14,9 +14,10 @@ H1 = 1
 M15 = 0.25
 
 [broker]
-# IANA timezone of the MT5 server clock (e.g. "Europe/Athens" for GMT+2/+3 with DST).
-# Must be filled in after the demo account is opened; fetch refuses to run while empty.
-server_timezone = ""
+# IANA timezone of the MT5 server clock. Fetch refuses to run while empty.
+# Exness-MT5Trial17: the daily gold break is at server hour 22 in winter and 21 in summer,
+# i.e. it follows New York 17:00 in UTC, so the server clock is UTC (checked 2026-12-20).
+server_timezone = "UTC"
 
 [validation]
 # Gap longer than this is flagged regardless of weekday (weekends and holidays are ~48-96h).

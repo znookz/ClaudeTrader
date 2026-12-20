@@ -7,7 +7,7 @@ in_sample_fraction = 0.7
 consistency_windows = 5
 report_dir = "backtests"
 # Risk per trade for the equity curve and the drawdown limit come from config/risk.toml.
-control_symbols = ["EURUSD"]
+control_symbols = ["EURUSDm"]
 events_file = "data/events/events.json"
 
 [costs]
