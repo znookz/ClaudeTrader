@@ -10,6 +10,7 @@ from tools.risk.manager import (
 )
 
 CFG = load_risk_config()
+CFG["limits"]["risk_per_trade_pct"] = 0.5  # テストは設定ファイルの値に依存させない
 LIM = CFG["limits"]
 XAU = {
     "point": 0.01, "trade_tick_size": 0.01, "trade_tick_value": 1.0, "trade_contract_size": 100,
@@ -168,10 +169,11 @@ class StateTest(unittest.TestCase):
 
 
 class ConfigTest(unittest.TestCase):
-    def test_limits_are_sane(self):
-        self.assertLess(LIM["max_daily_loss_pct"], LIM["max_drawdown_pct"])
-        self.assertLessEqual(LIM["risk_per_trade_pct"], LIM["max_total_risk_pct"])
-        self.assertLessEqual(LIM["risk_per_trade_pct"], LIM["max_daily_loss_pct"])
+    def test_shipped_limits_are_sane(self):
+        shipped = load_risk_config()["limits"]  # 出荷時の設定そのものを検査する
+        self.assertLess(shipped["max_daily_loss_pct"], shipped["max_drawdown_pct"])
+        self.assertLessEqual(shipped["risk_per_trade_pct"], shipped["max_total_risk_pct"])
+        self.assertLessEqual(shipped["risk_per_trade_pct"], shipped["max_daily_loss_pct"])
 
 
 if __name__ == "__main__":

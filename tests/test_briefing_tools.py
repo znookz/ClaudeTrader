@@ -19,6 +19,7 @@ from tools.strategy.loader import load_params
 SYMBOL = load_market_config()["market"]["symbols"][0]
 PARAMS = load_params("donchian_trend")
 RISK = load_risk_config()
+RISK["limits"]["risk_per_trade_pct"] = 0.5  # テストは設定ファイルの値に依存させない
 NOW = datetime(2024, 3, 6, 15, 0, tzinfo=timezone.utc)
 INFO = {
     "point": 0.01, "trade_tick_size": 0.01, "trade_tick_value": 1.0, "trade_contract_size": 100,

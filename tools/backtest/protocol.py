@@ -6,9 +6,11 @@
 verdict は「基準を満たしたか」だけを言う。儲かるとは言わない。"""
 import hashlib
 import json
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from tools.analysis.report import load_validated
@@ -18,7 +20,8 @@ from tools.news.config import load_events_config
 from tools.risk.config import load_risk_config
 from tools.strategy.base import validate_signals
 from tools.strategy.checks import check_no_lookahead
-from tools.strategy.loader import load_params, load_strategy
+from tools.strategy.loader import PROFILE_INTRADAY, load_params, load_strategy
+from tools.strategy.session import minutes_of_day, parse_hhmm
 
 from .config import load_backtest_config
 from .costs import Costs, build_costs
@@ -50,6 +53,57 @@ def load_blackout_windows(events_path: Path, events_cfg: dict) -> list[tuple[pd.
     return windows
 
 
+def load_event_times(events_path: Path, events_cfg: dict) -> list[pd.Timestamp] | None:
+    """blackout 対象（高インパクト）の指標時刻。ファイルがなければ None（= 未適用）。"""
+    if not events_path.exists():
+        return None
+    impacts = events_cfg["calendar"]["blackout_impacts"]
+    return [pd.Timestamp(e["time_utc"]) for e in json.loads(events_path.read_text(encoding="utf-8")) if e["impact"] in impacts]
+
+
+@dataclass
+class Sim:
+    """engine に渡すシミュレーション条件（bar ごとの mask と上限）。"""
+    blocked: np.ndarray
+    flat: np.ndarray | None = None
+    max_stop: float | None = None
+    min_stop: float | None = None
+    penetration: float = 0.0
+
+
+def intraday_masks(times: pd.Series, event_times: list[pd.Timestamp] | None, icfg: dict) -> tuple[np.ndarray, np.ndarray]:
+    """day trading 用: (新規エントリー禁止 bar, 全決済 bar)。時間外・指標前後を含む。"""
+    minute = minutes_of_day(times)
+    # pandas 3 の to_numpy() は読み取り専用になり得るので、書き換える配列は明示的にコピーする
+    flat = np.array(((minute >= parse_hhmm(icfg["flat_time_utc"])) | (minute < parse_hhmm(icfg["session_start_utc"]))).to_numpy(), dtype=bool)
+    blocked = np.zeros(len(times), dtype=bool)
+    before, after = pd.Timedelta(minutes=icfg["news_block_before_min"]), pd.Timedelta(minutes=icfg["news_block_after_min"])
+    flat_before = pd.Timedelta(minutes=icfg["news_flat_before_min"])
+    for t in event_times or []:
+        blocked |= ((times >= t - before) & (times <= t + after)).to_numpy()
+        flat |= ((times >= t - flat_before) & (times < t)).to_numpy()
+    return blocked, flat
+
+
+def max_stop_distance(info: dict, spread_price: float, risk_cfg: dict) -> float:
+    """最小ロットで許容リスクに収まる stop 距離の上限（risk-manager の計算と同じ式）。"""
+    risk_money = risk_cfg["account"]["starting_balance"] * risk_cfg["limits"]["risk_per_trade_pct"] / 100
+    loss_per_price_unit = info["volume_min"] * info["trade_tick_value"] / info["trade_tick_size"]
+    return risk_money / loss_per_price_unit - risk_cfg["sizing"]["slippage_buffer_spread_multiple"] * spread_price
+
+
+def make_sim(h4: pd.DataFrame, info: dict, windows, event_times, bt_cfg: dict, risk_cfg: dict, intraday: bool) -> Sim:
+    if not intraday:
+        return Sim(blocked=blackout_mask(h4["time"], windows or []))
+    blocked, flat = intraday_masks(h4["time"], event_times, bt_cfg["intraday"])
+    spread_price = float(h4["spread"].median()) * info["point"]
+    return Sim(
+        blocked=blocked, flat=flat, max_stop=max_stop_distance(info, spread_price, risk_cfg),
+        min_stop=risk_cfg["limits"]["min_stop_spread_multiple"] * spread_price,
+        penetration=bt_cfg["intraday"]["limit_penetration_spread_multiple"],
+    )
+
+
 def build_signals(module, params: dict, d1: pd.DataFrame, h4: pd.DataFrame) -> pd.DataFrame:
     signals = module.generate_signals(d1, h4, params)
     errors = validate_signals(signals, h4)
@@ -58,13 +112,17 @@ def build_signals(module, params: dict, d1: pd.DataFrame, h4: pd.DataFrame) -> p
     return signals
 
 
-def run_range(h4, signals, costs: Costs, blocked, lo: int, hi: int) -> pd.DataFrame:
+def run_range(h4, signals, costs: Costs, sim: Sim, lo: int, hi: int) -> pd.DataFrame:
     """[lo, hi) の bar だけでシミュレーション。signal は全期間で計算済み（因果的なので切り出して良い）。"""
     return run_backtest(
         h4.iloc[lo:hi].reset_index(drop=True),
         signals.iloc[lo:hi].reset_index(drop=True),
         costs,
-        blocked[lo:hi],
+        sim.blocked[lo:hi],
+        flat=None if sim.flat is None else sim.flat[lo:hi],
+        max_stop_distance=sim.max_stop,
+        limit_penetration_spread_multiple=sim.penetration,
+        min_stop_distance=sim.min_stop,
     )
 
 
@@ -92,14 +150,15 @@ def vary(value, pct: float) -> list:
     return out
 
 
-def sensitivity(module, params, d1, h4, costs, blocked, lo, hi, bt_cfg, risk_pct) -> dict:
+def sensitivity(module, params, d1, h4, costs, sim, lo, hi, bt_cfg, risk_pct) -> dict:
     variants = []
+    excluded = set(params.get("sensitivity_exclude", []))
     for key, value in params.items():
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if key in excluded or isinstance(value, bool) or not isinstance(value, (int, float)):
             continue
         for new in vary(value, bt_cfg["sensitivity"]["variation_pct"]):
             alt = {**params, key: new}
-            trades = run_range(h4, build_signals(module, alt, d1, h4), costs, blocked, lo, hi)
+            trades = run_range(h4, build_signals(module, alt, d1, h4), costs, sim, lo, hi)
             m = summarize(trades, risk_pct)
             variants.append({"param": key, "value": new, "trades": m["trades"], "profit_factor": m.get("profit_factor"), "expectancy_r": m.get("expectancy_r")})
     positive = [v for v in variants if v["expectancy_r"] is not None and v["expectancy_r"] > 0]
@@ -180,9 +239,10 @@ def judge(report: dict, bt_cfg: dict, max_drawdown_pct: float) -> dict:
 
 def evaluate_frames(
     strategy: str, module, params: dict, symbol: str, d1, h4, symbol_info: dict,
-    windows, bt_cfg: dict, controls: dict, run_holdout: bool,
+    windows, bt_cfg: dict, controls: dict, run_holdout: bool, event_times=None,
 ) -> tuple[dict, pd.DataFrame]:
-    """controls = {symbol: (d1, h4, symbol_info)}。戻り値は (report, in-sample の trades)。"""
+    """controls = {symbol: (d1, h4, symbol_info)}。戻り値は (report, in-sample の trades)。
+    swing は windows（blackout 窓）、intraday（params の profile）は event_times（指標時刻）で指標リスクを扱う。"""
     market = load_market_config()
     hours = market["timeframe_hours"]
     tf = params["timeframes"]
@@ -190,15 +250,18 @@ def evaluate_frames(
     if problems:
         raise ValueError(f"未来参照の疑い。バックテストを中止: {problems}")
 
-    risk_limits = load_risk_config()["limits"]
+    risk_cfg = load_risk_config()
+    risk_limits = risk_cfg["limits"]
     risk_pct = risk_limits["risk_per_trade_pct"]
+    intraday = params.get("profile") == PROFILE_INTRADAY
+    news_applied = (event_times is not None) if intraday else (windows is not None)
     costs = build_costs(symbol, symbol_info, bt_cfg)
-    blocked = blackout_mask(h4["time"], windows or [])
+    sim = make_sim(h4, symbol_info, windows, event_times, bt_cfg, risk_cfg, intraday)
     signals = build_signals(module, params, d1, h4)
 
     split = int(len(h4) * bt_cfg["run"]["in_sample_fraction"])
-    ins_trades = run_range(h4, signals, costs, blocked, 0, split)
-    stress_trades = run_range(h4, signals, costs.stressed(bt_cfg["costs"]["stress_multiplier"]), blocked, 0, split)
+    ins_trades = run_range(h4, signals, costs, sim, 0, split)
+    stress_trades = run_range(h4, signals, costs.stressed(bt_cfg["costs"]["stress_multiplier"]), sim, 0, split)
 
     report = {
         "strategy": strategy, "symbol": symbol, "params": params, "params_hash": params_hash(params),
@@ -208,16 +271,24 @@ def evaluate_frames(
             "in_sample_end": h4["time"].iloc[split - 1].isoformat(),
         },
         "assumptions": {
-            "fill": "次の H4 始値。買いは ask、売りは bid",
+            "fill": "market=次の bar の始値、stop/limit=有効期間内に価格が触れたとき。買いは ask、売りは bid",
+            "profile": "intraday" if intraday else "swing",
             "costs": {k: v for k, v in bt_cfg["costs"].items() if k != "swap_manual"},
             "swap_points_long": costs.swap_long_points, "swap_points_short": costs.swap_short_points,
-            "news_blackout_applied": windows is not None,
+            "news_blackout_applied": news_applied,
             "risk_per_trade_pct_for_equity_only": risk_pct,
         },
         "in_sample": summarize(ins_trades, risk_pct),
         "consistency": consistency(ins_trades, h4, 0, split, bt_cfg["run"]["consistency_windows"]),
         "stress": summarize(stress_trades, risk_pct),
-        "sensitivity": sensitivity(module, params, d1, h4, costs, blocked, 0, split, bt_cfg, risk_pct),
+        "executability": {
+            "max_stop_distance_at_min_lot": None if sim.max_stop is None else round(sim.max_stop, 4),
+            "min_stop_distance_vs_spread": None if sim.min_stop is None else round(sim.min_stop, 4),
+            "signals_skipped_min_lot_in_sample": ins_trades.attrs.get("skipped_min_lot", 0),
+            "signals_skipped_stop_too_tight_in_sample": ins_trades.attrs.get("skipped_too_tight", 0),
+            "trades_in_sample": len(ins_trades),
+        },
+        "sensitivity": sensitivity(module, params, d1, h4, costs, sim, 0, split, bt_cfg, risk_pct),
         "controls": {},
         "holdout": {"run": False},
     }
@@ -227,13 +298,13 @@ def evaluate_frames(
             csplit = int(len(ch4) * bt_cfg["run"]["in_sample_fraction"])
             ccosts = build_costs(name, cinfo, bt_cfg)
             csignals = build_signals(module, params, cd1, ch4)
-            cblocked = blackout_mask(ch4["time"], windows or [])
-            report["controls"][name] = summarize(run_range(ch4, csignals, ccosts, cblocked, 0, csplit), risk_pct)
+            csim = make_sim(ch4, cinfo, windows, event_times, bt_cfg, risk_cfg, intraday)
+            report["controls"][name] = summarize(run_range(ch4, csignals, ccosts, csim, 0, csplit), risk_pct)
         except (ValueError, NotImplementedError) as e:
             report["controls"][name] = {"skipped": str(e)}
 
     if run_holdout:
-        hold = run_range(h4, signals, costs, blocked, split, len(h4))
+        hold = run_range(h4, signals, costs, sim, split, len(h4))
         metrics = summarize(hold, risk_pct)
         previous = record_holdout_run(bt_cfg, strategy, symbol, report["params_hash"], metrics)
         report["holdout"] = {"run": True, "metrics": metrics, "previous_runs": previous}
@@ -264,8 +335,12 @@ def evaluate(strategy: str, symbol: str, run_holdout: bool) -> Path:
             except FileNotFoundError:
                 pass
 
-    windows = load_blackout_windows(REPO_ROOT / bt_cfg["run"]["events_file"], load_events_config())
-    report, trades = evaluate_frames(strategy, module, params, symbol, d1, h4, info, windows, bt_cfg, controls, run_holdout)
+    events_path, events_cfg = REPO_ROOT / bt_cfg["run"]["events_file"], load_events_config()
+    windows = load_blackout_windows(events_path, events_cfg)
+    event_times = load_event_times(events_path, events_cfg)
+    report, trades = evaluate_frames(
+        strategy, module, params, symbol, d1, h4, info, windows, bt_cfg, controls, run_holdout, event_times=event_times,
+    )
 
     out_dir = REPO_ROOT / bt_cfg["run"]["report_dir"] / strategy
     out_dir.mkdir(parents=True, exist_ok=True)

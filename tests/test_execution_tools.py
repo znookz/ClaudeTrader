@@ -23,6 +23,7 @@ from tools.strategy.loader import load_params
 
 EXEC = load_execution_config()
 RISK = load_risk_config()
+RISK["limits"]["risk_per_trade_pct"] = 0.5  # テストは設定ファイルの値に依存させない
 PARAMS = load_params("donchian_trend")
 NOW = datetime(2024, 3, 6, 15, 0, tzinfo=timezone.utc)
 XAU_INFO = {

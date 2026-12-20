@@ -9,6 +9,7 @@ from .timeutil import server_time_to_utc
 ENV_PATH = REPO_ROOT / ".env"
 # サーバー時刻と UTC のずれで取りこぼさないための余白
 RANGE_PADDING = timedelta(days=2)
+FALLBACK_BAR_COUNTS = (100000, 50000, 20000, 10000, 5000)
 
 
 def load_env(path=ENV_PATH) -> None:
@@ -53,12 +54,14 @@ def fetch_rates(
         raise RuntimeError(f"symbol を選択できない: {symbol} {mt5.last_error()}")
 
     now_utc = datetime.now(timezone.utc)
-    rates = mt5.copy_rates_range(
-        symbol,
-        getattr(mt5, f"TIMEFRAME_{timeframe}"),
-        start_utc - RANGE_PADDING,
-        now_utc + RANGE_PADDING,
-    )
+    tf_const = getattr(mt5, f"TIMEFRAME_{timeframe}")
+    rates = mt5.copy_rates_range(symbol, tf_const, start_utc - RANGE_PADDING, now_utc + RANGE_PADDING)
+    if rates is None or len(rates) == 0:
+        # 期間が長すぎると None が返ることがある（M15 の 10 年分など）。取得できる最大本数まで減らして再試行する
+        for count in FALLBACK_BAR_COUNTS:
+            rates = mt5.copy_rates_from_pos(symbol, tf_const, 0, count)
+            if rates is not None and len(rates) > 0:
+                break
     if rates is None or len(rates) == 0:
         raise RuntimeError(f"bar を取得できない: {symbol} {timeframe} {mt5.last_error()}")
 

@@ -35,6 +35,14 @@ def adx(df: pd.DataFrame, period: int) -> pd.Series:
     return dx.ewm(alpha=1 / period, adjust=False).mean()
 
 
+def rsi(series: pd.Series, period: int) -> pd.Series:
+    """Wilder の RSI（0〜100）。"""
+    delta = series.diff()
+    gain = delta.clip(lower=0).ewm(alpha=1 / period, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(alpha=1 / period, adjust=False).mean()
+    return 100 - 100 / (1 + gain / loss)  # loss=0 かつ gain>0 は inf になり RSI=100、両方 0 は NaN
+
+
 def pivots(df: pd.DataFrame, window: int) -> tuple[list[tuple[int, float]], list[tuple[int, float]]]:
     """確定済み pivot high / low を (index, price) で返す。
     前後 window 本の中で唯一の最高値/最安値。後ろに window 本そろうまで確定しないので

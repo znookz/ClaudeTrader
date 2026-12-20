@@ -22,6 +22,17 @@ generate_signals(d1: DataFrame, h4: DataFrame, params: dict) -> DataFrame
 | stop_distance | float | initial stop distance in price units from the fill; > 0 on entry rows, NaN otherwise |
 | entry_reason | str | one line, with numbers, saying why the entry fires (non-empty on entry rows, "" otherwise). Used verbatim by the daily report |
 
+### Optional columns (day trading; absent = market entry at the next bar open)
+| Column | Meaning |
+|---|---|
+| entry_type | `market` (default), `stop` or `limit` |
+| entry_price | order price for `stop` / `limit` (required then, > 0) |
+| entry_expiry_bars | how many bars after the decision bar the pending order stays valid (required for `stop` / `limit`) |
+| take_profit_distance | target distance from the planned entry (price units, > 0) |
+| stop_price | absolute stop price; otherwise stop = fill -/+ `stop_distance`. `stop_distance` is still required: it is the planned risk used for sizing and the executability check |
+
+Timeframes: a strategy may declare `[timeframes] direction / signal` in its `params.toml` (day trading: H1 / M15); `profile = "intraday"` injects `config/backtest.toml [intraday]` (session, flat time, news rules) into `params["intraday"]`. The argument names `d1` / `h4` then hold the direction / signal timeframe frames.
+
 Row t is the decision at the **close** of H4 bar t. Fill: open of bar t+1. Position size comes from risk-manager using `stop_distance`.
 
 ## Look-ahead rules

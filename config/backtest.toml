@@ -30,6 +30,20 @@ stress_multiplier = 2
 # short = 10
 # rollover3days = 3
 
+[intraday]
+# Used by strategies with profile = "intraday" (day trading). All times UTC.
+# New entries only from session_start to last_entry; every position is closed at flat_time.
+session_start_utc = "07:00"
+last_entry_utc = "19:00"
+flat_time_utc = "20:45"
+# News (high-impact events from data/events/events.json): no entries from `block_before` to
+# `block_after` around the event, and open positions are closed `flat_before` minutes before it.
+news_block_before_min = 30
+news_block_after_min = 60
+news_flat_before_min = 15
+# A limit order must trade through its price by this multiple of the spread to count as filled.
+limit_penetration_spread_multiple = 0.5
+
 [sensitivity]
 # Each numeric strategy parameter is varied by +/- this percent.
 variation_pct = 25

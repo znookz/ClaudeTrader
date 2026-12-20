@@ -28,7 +28,9 @@ def check_no_lookahead(
         d1_cut = d1[d1["time"] + pd.Timedelta(hours=d1_hours) <= decision_time].reset_index(drop=True)
 
         part = generate_signals(d1_cut, h4_cut, params)
-        expected = full.iloc[:k].reset_index(drop=True)[SIGNAL_COLUMNS]
-        if not part[SIGNAL_COLUMNS].reset_index(drop=True).equals(expected):
+        # 必須列だけでなく、任意列（entry_price / stop_price など）の未来参照も検査する
+        columns = list(dict.fromkeys(SIGNAL_COLUMNS + list(full.columns)))
+        expected = full.iloc[:k].reset_index(drop=True)[columns]
+        if not part[columns].reset_index(drop=True).equals(expected):
             problems.append(f"データを {fraction:.0%} で切ると過去の signal が変わる（未来参照の疑い）")
     return problems

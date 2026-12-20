@@ -4,11 +4,13 @@ from pathlib import Path
 from types import ModuleType
 
 from tools.analysis.config import load_analysis_config
+from tools.backtest.config import load_backtest_config
 from tools.data.config import REPO_ROOT, load_market_config
 
 STRATEGIES_DIR = REPO_ROOT / "strategies"
 STRATEGY_FILE = "strategy.py"
 PARAMS_FILE = "params.toml"
+PROFILE_INTRADAY = "intraday"
 
 
 def load_strategy(name: str) -> ModuleType:
@@ -30,6 +32,9 @@ def load_params(name: str) -> dict:
         params = tomllib.load(f)
     analysis = load_analysis_config()
     params.setdefault("trend", analysis["trend"])
-    params["timeframes"] = analysis["timeframes"]
+    # strategy 側で [timeframes] を宣言すれば上書きできる（day trading は H1 / M15）
+    params.setdefault("timeframes", analysis["timeframes"])
     params["timeframe_hours"] = load_market_config()["timeframe_hours"]
+    if params.get("profile") == PROFILE_INTRADAY:  # swing 戦略の params_hash は intraday 設定に依存させない
+        params.setdefault("intraday", load_backtest_config()["intraday"])
     return params

@@ -58,7 +58,8 @@ def _check_gaps(df: pd.DataFrame, timeframe_hours: float, vcfg: dict, rep: Valid
         rep.warnings.append(f"{vcfg['max_gap_hours']}h 超のギャップ {int(long_gap.sum())} 件")
 
     # 週内（月〜木開始）で bar が欠けている疑い
-    missing = (delta_h > timeframe_hours * vcfg["missing_bar_multiple"]) & (prev_weekday <= 3) & ~long_gap
+    threshold = max(timeframe_hours * vcfg["missing_bar_multiple"], vcfg.get("daily_break_allow_hours", 0))
+    missing = (delta_h > threshold) & (prev_weekday <= 3) & ~long_gap
     if missing.any():
         rep.warnings.append(f"週内の bar 欠損疑い {int(missing.sum())} 件")
 

@@ -1,0 +1,29 @@
+# ema_pullback_limit: same signals as ema_pullback_stop; only entry_method differs. Rules: ../ema_pullback_stop/spec.md
+profile = "intraday"
+entry_method = "limit"
+
+ema_fast_period = 20
+ema_slow_period = 50
+slope_bars = 3
+rsi_period = 14
+rsi_level = 50
+atr_period = 14
+touch_lookback_bars = 6
+touch_atr_multiple = 0.25
+pin_wick_body_multiple = 2.0
+pin_wick_range_share = 0.6
+entry_buffer_atr = 0.05
+limit_retrace = 0.5
+entry_expiry_bars = 4
+sl_buffer_atr = 0.2
+pivot_window = 3
+swing_max_age_bars = 48
+resistance_pivot_window = 12
+resistance_lookback_bars = 200
+min_rr = 2.0
+# Not varied in the parameter-sensitivity test (changing a level like 50 by 25% is a different system).
+sensitivity_exclude = ["rsi_level", "pivot_window"]
+
+[timeframes]
+direction = "H1"
+signal = "M15"
