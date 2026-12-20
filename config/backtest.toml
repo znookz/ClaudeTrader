@@ -44,6 +44,14 @@ news_flat_before_min = 15
 # A limit order must trade through its price by this multiple of the spread to count as filled.
 limit_penetration_spread_multiple = 0.5
 
+[baseline]
+# Random-entry baseline: same trade count, side mix, stop distances, target multiple (or holding time) and costs,
+# only the entry timing is random. The p-value is the share of random runs that did at least as well.
+runs = 500
+seed = 20261220
+# Fewer strategy trades than this: the comparison is skipped.
+min_trades = 20
+
 [sensitivity]
 # Each numeric strategy parameter is varied by +/- this percent.
 variation_pct = 25
@@ -56,6 +64,9 @@ min_profit_factor = 1.2
 # backtest drawdown exceeds it would have halted the team.
 min_profitable_window_share = 0.6
 min_sensitivity_positive_share = 0.6
+# The strategy's expectancy must beat the random baseline: p-value (one-sided) at most this.
+# Note: with several strategies tried on the same data, a single p < 0.05 is weaker evidence than it looks.
+max_random_baseline_p_value = 0.05
 stress_min_profit_factor = 1.0
 holdout_min_trades = 10
 holdout_min_profit_factor = 1.0

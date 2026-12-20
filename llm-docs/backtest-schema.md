@@ -21,6 +21,14 @@ trigger: Read before running, changing or interpreting a backtest, or before rea
 `strategy, symbol, params, params_hash, data{...}, assumptions{...}, in_sample{metrics}, consistency[{start,end,trades,net_r}], profitable_window_share, stress{metrics}, sensitivity{variants[], positive_share}, controls{SYMBOL: metrics}, holdout{run, metrics, previous_runs}, verdict{status, fails[], warnings[]}`.
 Metrics: `trades, win_rate, expectancy_r, total_r, profit_factor, max_drawdown_r, max_drawdown_pct, final_equity_multiple, avg_cost_r, gross_total_r, avg_bars_held, stopped_out_share`.
 
+## Random baseline (`tools/backtest/baseline.py`, report key `random_baseline`)
+Question answered: is the in-sample expectancy distinguishable from random entries that keep the same risk structure?
+- Random runs (`[baseline] runs`, `seed` in `config/backtest.toml`) keep the strategy's trade count, long/short mix, the empirical stop-distance distribution, the target multiple (median take_profit/stop) or, when the strategy has no target, the empirical holding time; same costs, executability caps, session and news rules. Only the entry timing is random (market entries, uniform over bars the strategy could trade, after its first trade).
+- Output: `strategy{trades, expectancy_r, total_r, profit_factor}`, `random{expectancy_r_mean/std/p05/p95, profit_factor_mean, trades_mean}`, `p_value` (one-sided: share of random runs with expectancy >= the strategy's, +1 corrected), `z_score`, or `skipped` (fewer than `min_trades` strategy trades).
+- Criterion: `p_value <= criteria.max_random_baseline_p_value` (0.05). `skipped` only warns (the trade-count criterion already fails).
+- Reading it: a large p means the result is what luck plus the same stops/targets would give. A small p is necessary, not sufficient: several strategies were tried on the same data, so one p < 0.05 among N tries is expected by chance about N x 5% of the time.
+- Limit: random stop distances are not tied to the volatility at the time of entry.
+
 ## Verdict
 `FAIL` | `IN_SAMPLE_PASSED_HOLDOUT_NOT_RUN` | `CRITERIA_MET`. Thresholds: `config/backtest.toml [criteria]`. The drawdown limit and the risk per trade come from `config/risk.toml`: a backtest drawdown above `max_drawdown_pct` means the team would have halted, so it fails.
 

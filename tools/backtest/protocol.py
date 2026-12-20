@@ -25,6 +25,7 @@ from tools.strategy.session import minutes_of_day, parse_hhmm
 
 from .config import load_backtest_config
 from .costs import Costs, build_costs
+from .baseline import random_baseline
 from .engine import blackout_mask, run_backtest
 from .metrics import summarize
 
@@ -102,6 +103,17 @@ def make_sim(h4: pd.DataFrame, info: dict, windows, event_times, bt_cfg: dict, r
         min_stop=risk_cfg["limits"]["min_stop_spread_multiple"] * spread_price,
         penetration=bt_cfg["intraday"]["limit_penetration_spread_multiple"],
     )
+
+
+def eligible_entry_mask(h4: pd.DataFrame, params: dict, sim: Sim, signal_hours: float) -> np.ndarray:
+    """戦略が新規エントリーを出せる bar（ランダム基準が同じ条件で抽選するため）。"""
+    ok = ~sim.blocked
+    if params.get("profile") == PROFILE_INTRADAY:
+        session = params["intraday"]
+        close_minute = minutes_of_day(h4["time"] + pd.Timedelta(hours=signal_hours))
+        in_session = ((close_minute >= parse_hhmm(session["session_start_utc"])) & (close_minute <= parse_hhmm(session["last_entry_utc"]))).to_numpy()
+        ok = ok & in_session & ~sim.flat
+    return ok
 
 
 def build_signals(module, params: dict, d1: pd.DataFrame, h4: pd.DataFrame) -> pd.DataFrame:
@@ -211,6 +223,16 @@ def judge(report: dict, bt_cfg: dict, max_drawdown_pct: float) -> dict:
     if sens is None or sens < crit["min_sensitivity_positive_share"]:
         fails.append(f"パラメータ近傍で期待値プラスの割合 {sens} < {crit['min_sensitivity_positive_share']}")
 
+    baseline = report.get("random_baseline")
+    if baseline is not None:
+        if "skipped" in baseline:
+            warnings.append(f"ランダム基準との比較なし: {baseline['skipped']}")
+        elif baseline["p_value"] > crit["max_random_baseline_p_value"]:
+            fails.append(
+                f"ランダム入りと区別できない（期待値 {baseline['strategy']['expectancy_r']}R、ランダム平均 "
+                f"{baseline['random']['expectancy_r_mean']}R、p={baseline['p_value']} > {crit['max_random_baseline_p_value']}）"
+            )
+
     if crit["require_news_blackout"] and not report["assumptions"]["news_blackout_applied"]:
         fails.append("経済指標 blackout 未適用（data/events/events.json がない）")
 
@@ -281,6 +303,10 @@ def evaluate_frames(
         "in_sample": summarize(ins_trades, risk_pct),
         "consistency": consistency(ins_trades, h4, 0, split, bt_cfg["run"]["consistency_windows"]),
         "stress": summarize(stress_trades, risk_pct),
+        "random_baseline": random_baseline(
+            h4, signals, ins_trades, costs, sim, 0, split, eligible_entry_mask(h4, params, sim, hours[tf["signal"]]),
+            bt_cfg["baseline"]["runs"], bt_cfg["baseline"]["seed"], bt_cfg["baseline"]["min_trades"],
+        ),
         "executability": {
             "max_stop_distance_at_min_lot": None if sim.max_stop is None else round(sim.max_stop, 4),
             "min_stop_distance_vs_spread": None if sim.min_stop is None else round(sim.min_stop, 4),
