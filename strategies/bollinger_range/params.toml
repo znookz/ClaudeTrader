@@ -1,0 +1,5 @@
+# Parameters for bollinger_range. Shared settings (trend, timeframes) come from config/analysis.toml.
+bb_window = 20
+bb_std = 2.0
+atr_period = 14
+stop_atr_multiple = 3.0
