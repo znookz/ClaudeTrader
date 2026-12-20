@@ -35,5 +35,37 @@ class FunnelTest(unittest.TestCase):
         self.assertGreaterEqual(wide["accepted"], tiny["accepted"])
 
 
+class LooseVersionTest(unittest.TestCase):
+    def test_loose_params_change_only_the_two_conditions(self):
+        strict, loose = load_params("ema_pullback_stop"), load_params("ema_pullback_loose_stop")
+        self.assertEqual(loose["rsi_mode"], "above")
+        self.assertFalse(loose["require_room"])
+        same = {k: v for k, v in strict.items() if k not in ("rsi_mode", "require_room")}
+        self.assertEqual({k: loose[k] for k in same}, same)
+
+    def test_loose_gives_more_signals_and_valid_contract(self):
+        from tools.strategy.base import validate_signals
+
+        h1, m15 = pullback_frames(0.5)
+        strict_params, loose_params = load_params("ema_pullback_stop"), load_params("ema_pullback_loose_stop")
+        strict, loose = {}, {}
+        generate_pullback_signals(h1, m15, strict_params, strict)
+        sig = generate_pullback_signals(h1, m15, loose_params, loose)
+        self.assertGreater(loose["accepted"], strict["accepted"])
+        self.assertEqual(loose["no_room_for_target"], 0)
+        self.assertEqual(validate_signals(sig, m15), [])
+        self.assertTrue(sig.loc[sig["enter_long"], "entry_reason"].str.contains("RSI เหนือ").all())
+
+    def test_loose_has_no_lookahead(self):
+        from tests.test_intraday_tools import H1_HOURS
+        from tools.strategy.checks import check_no_lookahead
+        from tools.strategy.loader import load_strategy
+
+        h1, m15 = pullback_frames(0.5)
+        for method in ("stop", "market", "limit"):
+            params, module = load_params(f"ema_pullback_loose_{method}"), load_strategy(f"ema_pullback_loose_{method}")
+            self.assertEqual(check_no_lookahead(module.generate_signals, h1, m15, params, H1_HOURS, M15_HOURS), [], method)
+
+
 if __name__ == "__main__":
     unittest.main()

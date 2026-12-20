@@ -14,6 +14,7 @@ WARMUP_MULTIPLE = 3  # ema_slow の何倍の本数を H1 の warm-up とみな�
 H1_UP, H1_DOWN = "h1_up", "h1_down"
 LONG, SHORT = 1, -1
 EMPTY_REASON = ""
+RSI_CROSS, RSI_ABOVE = "cross", "above"
 
 
 def _h1_regime(h1: pd.DataFrame, m15: pd.DataFrame, p: dict) -> tuple[np.ndarray, np.ndarray]:
@@ -63,8 +64,11 @@ def generate_pullback_signals(h1: pd.DataFrame, m15: pd.DataFrame, params: dict,
     touch = p["touch_atr_multiple"] * a
     touched_buy = (low.rolling(p["touch_lookback_bars"]).min() <= np.maximum(fast, slow) + touch).to_numpy()
     touched_sell = (high.rolling(p["touch_lookback_bars"]).max() >= np.minimum(fast, slow) - touch).to_numpy()
-    rsi_up = ((r.shift(1) <= p["rsi_level"]) & (r > p["rsi_level"])).to_numpy()
-    rsi_down = ((r.shift(1) >= p["rsi_level"]) & (r < p["rsi_level"])).to_numpy()
+    if p.get("rsi_mode", RSI_CROSS) == RSI_ABOVE:  # 緩い版: RSI が 50 の上/下にいるだけでよい
+        rsi_up, rsi_down = (r > p["rsi_level"]).to_numpy(), (r < p["rsi_level"]).to_numpy()
+    else:  # 厳しい版: 直前 bar から 50 をまたいだ瞬間だけ
+        rsi_up = ((r.shift(1) <= p["rsi_level"]) & (r > p["rsi_level"])).to_numpy()
+        rsi_down = ((r.shift(1) >= p["rsi_level"]) & (r < p["rsi_level"])).to_numpy()
 
     close_minute = minutes_of_day(m15["time"] + pd.Timedelta(hours=hours[frames["signal"]]))
     session = p["intraday"]
@@ -126,7 +130,7 @@ def generate_pullback_signals(h1: pd.DataFrame, m15: pd.DataFrame, params: dict,
         other_idx, other_px = (rh_idx, rh_px) if side == LONG else (rl_idx, rl_px)
         recent = (other_idx <= i - room_window) & (other_idx >= i - p["resistance_lookback_bars"])
         ahead = other_px[recent][(other_px[recent] - level) * side > 0]
-        if len(ahead) and (np.min(np.abs(ahead - level))) < p["min_rr"] * planned:
+        if p.get("require_room", True) and len(ahead) and (np.min(np.abs(ahead - level))) < p["min_rr"] * planned:
             funnel["no_room_for_target"] += 1
             continue
 
@@ -140,7 +144,7 @@ def generate_pullback_signals(h1: pd.DataFrame, m15: pd.DataFrame, params: dict,
         out["entry_price"][i] = np.nan if method == ENTRY_MARKET else level
         direction = "ขาขึ้น" if side == LONG else "ขาลง"
         out["entry_reason"][i] = (
-            f"H1 {direction} (EMA{p['ema_fast_period']}/{p['ema_slow_period']}), M15 ย่อแตะ EMA แล้วเกิด {pattern} + RSI ข้าม {p['rsi_level']:g} ({r_[i]:.0f}) "
+            f"H1 {direction} (EMA{p['ema_fast_period']}/{p['ema_slow_period']}), M15 ย่อแตะ EMA แล้วเกิด {pattern} + RSI {'ข้าม' if p.get('rsi_mode', RSI_CROSS) == RSI_CROSS else ('เหนือ' if side == LONG else 'ต่ำกว่า')} {p['rsi_level']:g} ({r_[i]:.0f}) "
             f"| เข้าแบบ {method} ที่ {level:.2f}, SL {stop_price:.2f} (ห่าง {planned:.2f}), TP {p['min_rr']:g}R"
         )
 

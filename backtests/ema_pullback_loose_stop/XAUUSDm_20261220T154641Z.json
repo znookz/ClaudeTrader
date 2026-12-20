@@ -1,0 +1,425 @@
+{
+  "strategy": "ema_pullback_loose_stop",
+  "symbol": "XAUUSDm",
+  "params": {
+    "profile": "intraday",
+    "rsi_mode": "above",
+    "require_room": false,
+    "entry_method": "stop",
+    "ema_fast_period": 20,
+    "ema_slow_period": 50,
+    "slope_bars": 3,
+    "rsi_period": 14,
+    "rsi_level": 50,
+    "atr_period": 14,
+    "touch_lookback_bars": 6,
+    "touch_atr_multiple": 0.25,
+    "pin_wick_body_multiple": 2.0,
+    "pin_wick_range_share": 0.6,
+    "entry_buffer_atr": 0.05,
+    "limit_retrace": 0.5,
+    "entry_expiry_bars": 4,
+    "sl_buffer_atr": 0.2,
+    "pivot_window": 3,
+    "swing_max_age_bars": 48,
+    "resistance_pivot_window": 12,
+    "resistance_lookback_bars": 200,
+    "min_rr": 2.0,
+    "sensitivity_exclude": [
+      "rsi_level",
+      "pivot_window"
+    ],
+    "timeframes": {
+      "direction": "H1",
+      "signal": "M15"
+    },
+    "trend": {
+      "ema_fast": 50,
+      "ema_slow": 200,
+      "adx_period": 14,
+      "adx_trend_above": 25
+    },
+    "timeframe_hours": {
+      "D1": 24,
+      "H4": 4,
+      "H1": 1,
+      "M15": 0.25
+    },
+    "intraday": {
+      "session_start_utc": "07:00",
+      "last_entry_utc": "19:00",
+      "flat_time_utc": "20:45",
+      "news_block_before_min": 30,
+      "news_block_after_min": 60,
+      "news_flat_before_min": 15,
+      "limit_penetration_spread_multiple": 0.5
+    }
+  },
+  "params_hash": "631738a3151c",
+  "generated_at_utc": "2026-12-20T15:46:32.938132+00:00",
+  "data": {
+    "h4_bars": 50000,
+    "first_bar": "2024-11-06T13:45:00+00:00",
+    "last_bar": "2026-12-18T21:45:00+00:00",
+    "in_sample_end": "2026-05-05T02:00:00+00:00"
+  },
+  "assumptions": {
+    "fill": "market=\u6b21\u306e bar \u306e\u59cb\u5024\u3001stop/limit=\u6709\u52b9\u671f\u9593\u5185\u306b\u4fa1\u683c\u304c\u89e6\u308c\u305f\u3068\u304d\u3002\u8cb7\u3044\u306f ask\u3001\u58f2\u308a\u306f bid",
+    "profile": "intraday",
+    "costs": {
+      "slippage_spread_multiple": 0.5,
+      "stop_slippage_spread_multiple": 1.0,
+      "commission_points_round_turn": 0,
+      "rollover_hour_utc": 21,
+      "swap_mode_points": 1,
+      "stress_multiplier": 2
+    },
+    "swap_points_long": -468.3,
+    "swap_points_short": 0.0,
+    "news_blackout_applied": false,
+    "risk_per_trade_pct_for_equity_only": 1.0
+  },
+  "in_sample": {
+    "trades": 175,
+    "win_rate": 0.326,
+    "expectancy_r": -0.0476,
+    "total_r": -8.328,
+    "profit_factor": 0.924,
+    "max_drawdown_r": 14.484,
+    "max_drawdown_pct": 13.66,
+    "final_equity_multiple": 0.9062,
+    "avg_cost_r": 0.0595,
+    "gross_total_r": 2.079,
+    "avg_bars_held": 9.4,
+    "stopped_out_share": 0.577
+  },
+  "consistency": [
+    {
+      "start": "2024-11-06T13:45:00+00:00",
+      "end": "2025-02-23T11:24:00+00:00",
+      "trades": 63,
+      "net_r": -5.836
+    },
+    {
+      "start": "2025-02-23T11:24:00+00:00",
+      "end": "2025-06-12T09:03:00+00:00",
+      "trades": 33,
+      "net_r": 3.751
+    },
+    {
+      "start": "2025-06-12T09:03:00+00:00",
+      "end": "2025-09-29T06:42:00+00:00",
+      "trades": 53,
+      "net_r": 0.48
+    },
+    {
+      "start": "2025-09-29T06:42:00+00:00",
+      "end": "2026-01-16T04:21:00+00:00",
+      "trades": 18,
+      "net_r": -8.189
+    },
+    {
+      "start": "2026-01-16T04:21:00+00:00",
+      "end": "2026-05-05T02:00:00+00:00",
+      "trades": 8,
+      "net_r": 1.466
+    }
+  ],
+  "stress": {
+    "trades": 177,
+    "win_rate": 0.322,
+    "expectancy_r": -0.1477,
+    "total_r": -26.143,
+    "profit_factor": 0.785,
+    "max_drawdown_r": 28.637,
+    "max_drawdown_pct": 25.96,
+    "final_equity_multiple": 0.7584,
+    "avg_cost_r": 0.1727,
+    "gross_total_r": 4.425,
+    "avg_bars_held": 9.2,
+    "stopped_out_share": 0.582
+  },
+  "executability": {
+    "max_stop_distance_at_min_lot": 9.84,
+    "min_stop_distance_vs_spread": 0.8,
+    "signals_skipped_min_lot_in_sample": 919,
+    "signals_skipped_stop_too_tight_in_sample": 2,
+    "trades_in_sample": 175
+  },
+  "sensitivity": {
+    "variants": [
+      {
+        "param": "ema_fast_period",
+        "value": 15,
+        "trades": 188,
+        "profit_factor": 1.025,
+        "expectancy_r": 0.0154
+      },
+      {
+        "param": "ema_fast_period",
+        "value": 25,
+        "trades": 161,
+        "profit_factor": 0.831,
+        "expectancy_r": -0.1088
+      },
+      {
+        "param": "ema_slow_period",
+        "value": 38,
+        "trades": 188,
+        "profit_factor": 0.896,
+        "expectancy_r": -0.0669
+      },
+      {
+        "param": "ema_slow_period",
+        "value": 62,
+        "trades": 176,
+        "profit_factor": 0.916,
+        "expectancy_r": -0.0524
+      },
+      {
+        "param": "slope_bars",
+        "value": 2,
+        "trades": 173,
+        "profit_factor": 0.915,
+        "expectancy_r": -0.0538
+      },
+      {
+        "param": "slope_bars",
+        "value": 4,
+        "trades": 174,
+        "profit_factor": 0.969,
+        "expectancy_r": -0.0191
+      },
+      {
+        "param": "rsi_period",
+        "value": 10,
+        "trades": 153,
+        "profit_factor": 0.998,
+        "expectancy_r": -0.0013
+      },
+      {
+        "param": "rsi_period",
+        "value": 18,
+        "trades": 195,
+        "profit_factor": 0.88,
+        "expectancy_r": -0.0771
+      },
+      {
+        "param": "atr_period",
+        "value": 10,
+        "trades": 175,
+        "profit_factor": 0.921,
+        "expectancy_r": -0.05
+      },
+      {
+        "param": "atr_period",
+        "value": 18,
+        "trades": 175,
+        "profit_factor": 0.925,
+        "expectancy_r": -0.0475
+      },
+      {
+        "param": "touch_lookback_bars",
+        "value": 4,
+        "trades": 172,
+        "profit_factor": 0.916,
+        "expectancy_r": -0.0534
+      },
+      {
+        "param": "touch_lookback_bars",
+        "value": 8,
+        "trades": 178,
+        "profit_factor": 0.912,
+        "expectancy_r": -0.0552
+      },
+      {
+        "param": "touch_atr_multiple",
+        "value": 0.1875,
+        "trades": 172,
+        "profit_factor": 0.951,
+        "expectancy_r": -0.0306
+      },
+      {
+        "param": "touch_atr_multiple",
+        "value": 0.3125,
+        "trades": 177,
+        "profit_factor": 0.944,
+        "expectancy_r": -0.0347
+      },
+      {
+        "param": "pin_wick_body_multiple",
+        "value": 1.5,
+        "trades": 183,
+        "profit_factor": 0.94,
+        "expectancy_r": -0.0373
+      },
+      {
+        "param": "pin_wick_body_multiple",
+        "value": 2.5,
+        "trades": 168,
+        "profit_factor": 0.86,
+        "expectancy_r": -0.0901
+      },
+      {
+        "param": "pin_wick_range_share",
+        "value": 0.44999999999999996,
+        "trades": 209,
+        "profit_factor": 0.879,
+        "expectancy_r": -0.0773
+      },
+      {
+        "param": "pin_wick_range_share",
+        "value": 0.75,
+        "trades": 120,
+        "profit_factor": 1.099,
+        "expectancy_r": 0.0573
+      },
+      {
+        "param": "entry_buffer_atr",
+        "value": 0.037500000000000006,
+        "trades": 176,
+        "profit_factor": 0.917,
+        "expectancy_r": -0.0527
+      },
+      {
+        "param": "entry_buffer_atr",
+        "value": 0.0625,
+        "trades": 176,
+        "profit_factor": 0.889,
+        "expectancy_r": -0.0709
+      },
+      {
+        "param": "limit_retrace",
+        "value": 0.375,
+        "trades": 175,
+        "profit_factor": 0.924,
+        "expectancy_r": -0.0476
+      },
+      {
+        "param": "limit_retrace",
+        "value": 0.625,
+        "trades": 175,
+        "profit_factor": 0.924,
+        "expectancy_r": -0.0476
+      },
+      {
+        "param": "entry_expiry_bars",
+        "value": 3,
+        "trades": 173,
+        "profit_factor": 0.908,
+        "expectancy_r": -0.0586
+      },
+      {
+        "param": "entry_expiry_bars",
+        "value": 5,
+        "trades": 177,
+        "profit_factor": 0.907,
+        "expectancy_r": -0.0587
+      },
+      {
+        "param": "sl_buffer_atr",
+        "value": 0.15000000000000002,
+        "trades": 180,
+        "profit_factor": 0.922,
+        "expectancy_r": -0.0493
+      },
+      {
+        "param": "sl_buffer_atr",
+        "value": 0.25,
+        "trades": 168,
+        "profit_factor": 0.985,
+        "expectancy_r": -0.0094
+      },
+      {
+        "param": "swing_max_age_bars",
+        "value": 36,
+        "trades": 175,
+        "profit_factor": 0.924,
+        "expectancy_r": -0.0476
+      },
+      {
+        "param": "swing_max_age_bars",
+        "value": 60,
+        "trades": 175,
+        "profit_factor": 0.924,
+        "expectancy_r": -0.0476
+      },
+      {
+        "param": "resistance_pivot_window",
+        "value": 9,
+        "trades": 175,
+        "profit_factor": 0.924,
+        "expectancy_r": -0.0476
+      },
+      {
+        "param": "resistance_pivot_window",
+        "value": 15,
+        "trades": 175,
+        "profit_factor": 0.924,
+        "expectancy_r": -0.0476
+      },
+      {
+        "param": "resistance_lookback_bars",
+        "value": 150,
+        "trades": 175,
+        "profit_factor": 0.924,
+        "expectancy_r": -0.0476
+      },
+      {
+        "param": "resistance_lookback_bars",
+        "value": 250,
+        "trades": 175,
+        "profit_factor": 0.924,
+        "expectancy_r": -0.0476
+      },
+      {
+        "param": "min_rr",
+        "value": 1.5,
+        "trades": 180,
+        "profit_factor": 0.903,
+        "expectancy_r": -0.0566
+      },
+      {
+        "param": "min_rr",
+        "value": 2.5,
+        "trades": 169,
+        "profit_factor": 0.884,
+        "expectancy_r": -0.0782
+      }
+    ],
+    "positive_share": 0.059
+  },
+  "controls": {
+    "EURUSDm": {
+      "trades": 418,
+      "win_rate": 0.402,
+      "expectancy_r": -0.0405,
+      "total_r": -16.94,
+      "profit_factor": 0.915,
+      "max_drawdown_r": 28.591,
+      "max_drawdown_pct": 26.17,
+      "final_equity_multiple": 0.8242,
+      "avg_cost_r": 0.1053,
+      "gross_total_r": 27.074,
+      "avg_bars_held": 18.4,
+      "stopped_out_share": 0.383
+    }
+  },
+  "holdout": {
+    "run": false
+  },
+  "profitable_window_share": 0.6,
+  "verdict": {
+    "status": "FAIL",
+    "fails": [
+      "in-sample \u306e PF 0.924 < 1.2",
+      "\u6700\u5927 DD 13.66% > risk \u4e0a\u9650 10%\uff08\u904b\u7528\u3059\u308c\u3070\u505c\u6b62\u3057\u3066\u3044\u305f\uff09",
+      "\u30b3\u30b9\u30c82\u500d\u3067 PF 0.785 < 1.0",
+      "\u30d1\u30e9\u30e1\u30fc\u30bf\u8fd1\u508d\u3067\u671f\u5f85\u5024\u30d7\u30e9\u30b9\u306e\u5272\u5408 0.059 < 0.6",
+      "\u7d4c\u6e08\u6307\u6a19 blackout \u672a\u9069\u7528\uff08data/events/events.json \u304c\u306a\u3044\uff09"
+    ],
+    "warnings": [
+      "\u5bfe\u7167 EURUSDm \u3067 PF 0.915\uff08\u3053\u306e\u6226\u7565\u306f\u5bfe\u8c61 symbol \u56fa\u6709\u306e\u53ef\u80fd\u6027\uff09"
+    ]
+  }
+}
