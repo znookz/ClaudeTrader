@@ -3,7 +3,8 @@
 
 [account]
 currency = "USD"
-starting_balance = 10000
+# Planned starting capital (user, 2026-12-20). Used only until the bot reads the broker's real equity.
+starting_balance = 1000
 state_file = "journal/risk_state.json"
 
 [limits]
