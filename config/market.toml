@@ -1,0 +1,27 @@
+# Owned by data-engineer. Read by tools/data.
+
+[market]
+symbols = ["XAUUSD", "EURUSD"]
+timeframes = ["D1", "H4"]
+history_years = 10
+data_dir = "data"
+
+# Timeframe length in hours (used by validation and to drop the still-forming bar).
+[timeframe_hours]
+D1 = 24
+H4 = 4
+H1 = 1
+M15 = 0.25
+
+[broker]
+# IANA timezone of the MT5 server clock (e.g. "Europe/Athens" for GMT+2/+3 with DST).
+# Must be filled in after the demo account is opened; fetch refuses to run while empty.
+server_timezone = ""
+
+[validation]
+# Gap longer than this is flagged regardless of weekday (weekends and holidays are ~48-96h).
+max_gap_hours = 120
+# Mid-week gap (starts Mon-Thu) longer than N x timeframe length is flagged as missing bars.
+missing_bar_multiple = 3
+# Bar spread above N x median spread is flagged as an outlier.
+spread_outlier_multiple = 10
