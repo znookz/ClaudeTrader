@@ -9,8 +9,8 @@ state_file = "journal/risk_state.json"
 
 [limits]
 # Risk per trade as percent of equity (before multipliers in [sizing]).
-# 1.0 = 10 USD on 1000. Needed so gold (min lot 0.01 = 1 oz) is tradable with stops up to ~9 USD; chosen by Claude
-# on 2026-12-20 under the user's "go ahead", below the 1.25-1.5% the user had approved in principle. User may change.
+# 1.0 = 10 USD on 1000. Needed so gold (min lot 0.01 = 1 oz) is tradable with stops up to ~9 USD.
+# Proposed by Claude on 2026-12-20 and confirmed by the user on 2026-12-20. Only the user may change it.
 risk_per_trade_pct = 1.0
 # New entries are blocked when the day / week loss from its starting equity reaches this.
 max_daily_loss_pct = 2

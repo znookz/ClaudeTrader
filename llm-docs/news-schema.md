@@ -15,6 +15,14 @@ trigger: Read before producing or consuming news-macro-analyst output, or before
 - `caution`: event within `caution_days`. Mention it in the plan.
 - `clear`: no nearby event.
 
+`coverage_gaps` (list of names): blocking-impact event types with no known date within `coverage_warn_days`. If non-empty, the calendar may be missing the next event: say so and check manually. Not a blocker by itself.
+
+### Sources of event dates (`config/events.toml`)
+- FRED `release/dates`: history and already-published dates only (NFP, CPI, GDP, PCE, retail sales).
+- Fixed `dates` lists from official schedules: FOMC (Fed calendar page, 2021-2027 only; FRED's FOMC release is daily and unusable) and upcoming NFP/CPI (BLS schedule pages). Both sources are merged per event.
+- `assert_plausible_counts` stops generation if an event type has more than `max_events_per_year` dates in a year.
+- Before 2021 there is no FOMC blackout in backtests.
+
 ## macro_bias (from `tools.news.macro`)
 ```json
 {

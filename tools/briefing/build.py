@@ -27,14 +27,17 @@ def build_briefing(
     *, symbol: str, strategy: str, params: dict, module, d1: pd.DataFrame, h4: pd.DataFrame,
     symbol_info: dict, events, macro: dict | None, macro_error: str | None, strategy_status: str,
     risk_state: AccountState, risk_cfg: dict, analysis_cfg: dict, events_cfg: dict,
-    stale_data_hours: float, now: datetime,
+    stale_data_hours: float, now: datetime, technical_frames: tuple[pd.DataFrame, pd.DataFrame] | None = None,
 ) -> dict:
+    """d1 / h4 は strategy のシグナル用フレーム（day trading では H1 / M15）。technical の概況は
+    analysis.toml の方向 / シグナル TF（D1 / H4）で作る必要があるので technical_frames で別に渡す。"""
     hours = params["timeframe_hours"][params["timeframes"]["signal"]]
     last_bar = h4["time"].iloc[-1]
     age_hours = (now - (last_bar + pd.Timedelta(hours=hours)).to_pydatetime()) / timedelta(hours=1)
     stale = age_hours > stale_data_hours
 
-    technical = analyze(symbol, d1, h4, analysis_cfg)
+    tech_direction, tech_signal = technical_frames or (d1, h4)
+    technical = analyze(symbol, tech_direction, tech_signal, analysis_cfg)
     event = assess_event_risk(events, now, events_cfg) if events is not None else None
 
     signals = module.generate_signals(d1, h4, params)
@@ -67,6 +70,8 @@ def build_briefing(
         warnings += risk.warnings
         if macro and ((side == -1 and macro["macro_bias"] == MACRO_BULLISH) or (side == 1 and macro["macro_bias"] == MACRO_BEARISH)):
             warnings.append(f"สวนทาง macro bias ({macro['macro_bias']}, คะแนน {macro['score']})")
+    if event and event.get("coverage_gaps"):
+        warnings.append(f"ปฏิทินข่าวล่วงหน้าไม่ครอบคลุม: {', '.join(event['coverage_gaps'])} (ไม่ทราบวันประกาศถัดไป ตรวจสอบเอง)")
     if macro is None:
         warnings.append(f"ไม่มีข้อมูล macro: {macro_error}")
     if stale and not side:

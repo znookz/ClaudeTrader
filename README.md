@@ -19,7 +19,7 @@ lead-trader, data-engineer, technical-analyst, news-macro-analyst, strategy-deve
 หยุด Bot ทันที: สร้างไฟล์ `journal/HALT`
 
 ## ต้องทำเอง (ฉันทำแทนไม่ได้)
-- สมัคร FRED API key (ฟรี) ใส่ `.env` เป็น `FRED_API_KEY=...`
+- ~~สมัคร FRED API key~~ ทำแล้ว (ปฏิทินข่าวและ macro ทำงานแล้ว) แต่ต้องอัปเดตรายการวัน FOMC/NFP/CPI ล่วงหน้าใน `config/events.toml` เป็นระยะ (ดู skill `event-calendar`)
 - ทุนเริ่มต้นตั้งไว้ $1,000 ซึ่ง **เทรดทอง (`XAUUSDm`) ไม่ได้** ตามกฎความเสี่ยง (lot ขั้นต่ำเสี่ยง ~9% ของบัญชี) ต้องตัดสินใจเรื่องสัญลักษณ์หลักและ % ความเสี่ยงก่อน (ดู `llm-docs/lessons.md`)
 - ตัดสินใจค่า limit ใน [config/risk.toml](config/risk.toml) (ตอนนี้เป็นค่าที่เสนอไว้)
 - เปลี่ยนเป็น live: ทำได้เฉพาะคุณเอง ไม่อยู่ในขอบเขตของทีม

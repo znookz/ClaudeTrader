@@ -55,6 +55,12 @@ def main(argv: list[str]) -> int:
 
     d1, _ = load_validated(base, args.symbol, tf["direction"], market)
     h4, _ = load_validated(base, args.symbol, tf["signal"], market)
+    analysis_cfg = load_analysis_config()
+    atf = analysis_cfg["timeframes"]  # 概況（technical）は strategy の TF に関係なく D1 / H4
+    technical_frames = (
+        load_validated(base, args.symbol, atf["direction"], market)[0],
+        load_validated(base, args.symbol, atf["signal"], market)[0],
+    )
     info = json.loads((base / args.symbol / store.SYMBOL_INFO_FILE).read_text(encoding="utf-8"))
     now = datetime.now(timezone.utc)
 
@@ -68,8 +74,8 @@ def main(argv: list[str]) -> int:
         symbol=args.symbol, strategy=args.strategy, params=params, module=module, d1=d1, h4=h4, symbol_info=info,
         events=load_events(REPO_ROOT / backtest_cfg["run"]["events_file"]), macro=macro, macro_error=macro_error,
         strategy_status=status, risk_state=load_state(REPO_ROOT / risk_cfg["account"]["state_file"], risk_cfg),
-        risk_cfg=risk_cfg, analysis_cfg=load_analysis_config(), events_cfg=events_cfg,
-        stale_data_hours=load_briefing_config()["briefing"]["stale_data_hours"], now=now,
+        risk_cfg=risk_cfg, analysis_cfg=analysis_cfg, events_cfg=events_cfg,
+        stale_data_hours=load_briefing_config()["briefing"]["stale_data_hours"], now=now, technical_frames=technical_frames,
     )
 
     text = render_markdown(briefing)

@@ -9,13 +9,18 @@ timeout_seconds = 20
 # Release times in the config below are in this timezone.
 timezone = "America/New_York"
 history_years = 10
-lookahead_days = 30
+# Long enough to include every upcoming date we know (official schedules run about a year ahead).
+lookahead_days = 400
 # Events whose impact is listed here block new entries inside the blackout window.
 blackout_impacts = ["high"]
 blackout_before_hours = 4
 blackout_after_hours = 4
 # Any event within this many days ahead (and not blocking) makes event_risk "caution".
 caution_days = 2
+# Safety check: more events of one kind per year than this means the source returned daily dates.
+max_events_per_year = 20
+# Warn when a blocking-impact event type has no known date within this many days ahead (schedule coverage ended).
+coverage_warn_days = 14
 output_dir = "data/events"
 
 # release_name must match the FRED release name exactly; the tool fails and lists
@@ -23,18 +28,39 @@ output_dir = "data/events"
 [[calendar.events]]
 name = "NFP"
 release_name = "Employment Situation"
+# FRED only knows a release date after it has happened, so upcoming dates come from the official BLS schedule
+# (https://www.bls.gov/schedule/news_release/empsit.htm, read 2026-12-20). Both sources are merged and de-duplicated.
+# BLS adds changes "usually at least a week before"; re-read the page regularly.
+dates = ["2026-11-06", "2026-12-04", "2027-01-08", "2027-02-05", "2027-03-05", "2027-04-02", "2027-05-07", "2027-06-04", "2027-07-02", "2027-08-06", "2027-09-03", "2027-10-08", "2027-11-05", "2027-12-03"]
 time_local = "08:30"
 impact = "high"
 
 [[calendar.events]]
 name = "CPI"
 release_name = "Consumer Price Index"
+# FRED only knows a release date after it has happened, so upcoming dates come from the official BLS schedule
+# (https://www.bls.gov/schedule/news_release/cpi.htm, read 2026-12-20). Both sources are merged and de-duplicated.
+# BLS adds changes "usually at least a week before"; re-read the page regularly.
+dates = ["2026-11-10", "2026-12-10", "2027-01-13", "2027-02-11", "2027-03-10", "2027-04-13", "2027-05-12", "2027-06-10", "2027-07-14", "2027-08-11", "2027-09-14", "2027-10-14", "2027-11-10", "2027-12-10"]
 time_local = "08:30"
 impact = "high"
 
 [[calendar.events]]
 name = "FOMC"
-release_name = "FOMC Press Release"
+# FRED's "FOMC Press Release" lists a date for EVERY day of the year, so it cannot be used for meetings.
+# Decision days below come from https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+# (read 2026-12-20, page last updated 2026-12-09). Only 2021-2027 are covered; earlier years have no FOMC
+# blackout. 2025-08-22 (notation vote on the strategy statement) is left out: it was not a rate decision.
+# Future dates are tentative until confirmed by the Fed; re-read the page when the schedule changes.
+dates = [
+    "2021-01-27", "2021-03-17", "2021-04-28", "2021-06-16", "2021-07-28", "2021-09-22", "2021-11-03", "2021-12-15",
+    "2022-01-26", "2022-03-16", "2022-05-04", "2022-06-15", "2022-07-27", "2022-09-21", "2022-11-02", "2022-12-14",
+    "2023-02-01", "2023-03-22", "2023-05-03", "2023-06-14", "2023-07-26", "2023-09-20", "2023-11-01", "2023-12-13",
+    "2024-01-31", "2024-03-20", "2024-05-01", "2024-06-12", "2024-07-31", "2024-09-18", "2024-11-07", "2024-12-18",
+    "2025-01-29", "2025-03-19", "2025-05-07", "2025-06-18", "2025-07-30", "2025-09-17", "2025-10-29", "2025-12-10",
+    "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09",
+    "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-10-27", "2027-11-17",
+]
 time_local = "14:00"
 impact = "high"
 
