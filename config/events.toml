@@ -1,0 +1,100 @@
+# Owned by news-macro-analyst. Read by tools/news.
+
+[fred]
+base_url = "https://api.stlouisfed.org/fred"
+api_key_env = "FRED_API_KEY"
+timeout_seconds = 20
+
+[calendar]
+# Release times in the config below are in this timezone.
+timezone = "America/New_York"
+history_years = 10
+lookahead_days = 30
+# Events whose impact is listed here block new entries inside the blackout window.
+blackout_impacts = ["high"]
+blackout_before_hours = 4
+blackout_after_hours = 4
+# Any event within this many days ahead (and not blocking) makes event_risk "caution".
+caution_days = 2
+output_dir = "data/events"
+
+# release_name must match the FRED release name exactly; the tool fails and lists
+# close matches if it does not. Verify names with the first live run.
+[[calendar.events]]
+name = "NFP"
+release_name = "Employment Situation"
+time_local = "08:30"
+impact = "high"
+
+[[calendar.events]]
+name = "CPI"
+release_name = "Consumer Price Index"
+time_local = "08:30"
+impact = "high"
+
+[[calendar.events]]
+name = "FOMC"
+release_name = "FOMC Press Release"
+time_local = "14:00"
+impact = "high"
+
+[[calendar.events]]
+name = "PCE"
+release_name = "Personal Income and Outlays"
+time_local = "08:30"
+impact = "medium"
+
+[[calendar.events]]
+name = "GDP"
+release_name = "Gross Domestic Product"
+time_local = "08:30"
+impact = "medium"
+
+[[calendar.events]]
+name = "RetailSales"
+release_name = "Advance Monthly Sales for Retail and Food Services"
+time_local = "08:30"
+impact = "medium"
+
+[macro]
+lookback_days = 30
+# Last observation older than this is flagged as stale.
+max_staleness_days = 7
+# |score| above these thresholds gives a directional bias.
+bullish_above = 0.25
+bearish_below = -0.25
+
+# gold_effect = -1: a rising value is bearish for gold. +1: a rising value is bullish.
+# change_type: "pct" = percent change, "abs" = absolute change (percentage points).
+# neutral_below: moves smaller than this count as no signal.
+[[macro.series]]
+id = "DFII10"
+name = "10Y real yield"
+gold_effect = -1
+change_type = "abs"
+neutral_below = 0.10
+weight = 2
+
+[[macro.series]]
+id = "DTWEXBGS"
+name = "Broad USD index"
+gold_effect = -1
+change_type = "pct"
+neutral_below = 0.5
+weight = 1
+
+[[macro.series]]
+id = "DGS2"
+name = "2Y Treasury yield"
+gold_effect = -1
+change_type = "abs"
+neutral_below = 0.10
+weight = 1
+
+[[macro.series]]
+id = "DFF"
+name = "Effective Fed funds rate"
+gold_effect = -1
+change_type = "abs"
+neutral_below = 0.10
+weight = 1
