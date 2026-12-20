@@ -1,6 +1,0 @@
-# Owned by risk-manager. Values are set in the risk-manager step.
-risk_per_trade_pct:
-max_daily_loss_pct:
-max_drawdown_pct:
-max_open_positions:
-max_spread_points:

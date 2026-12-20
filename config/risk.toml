@@ -1,0 +1,39 @@
+# Owned by risk-manager. Only the user may change limits (never loosen them to make a trade pass).
+# Values below are Claude's proposed defaults for a demo start; user to confirm or edit.
+
+[account]
+currency = "USD"
+starting_balance = 10000
+state_file = "journal/risk_state.json"
+
+[limits]
+# Risk per trade as percent of equity (before multipliers in [sizing]).
+risk_per_trade_pct = 0.5
+# New entries are blocked when the day / week loss from its starting equity reaches this.
+max_daily_loss_pct = 2
+max_weekly_loss_pct = 4
+# Trading stops when equity falls this far below its peak; only the user restarts it.
+max_drawdown_pct = 10
+# After this many losing trades in a row, new entries are blocked until the user reviews.
+max_consecutive_losses = 5
+max_open_positions = 1
+# Sum of risk of all open positions, percent of equity.
+max_total_risk_pct = 1.0
+# Reject if the current spread exceeds the recent median by this multiple.
+max_spread_median_multiple = 3
+# Reject if the stop distance is smaller than this multiple of the spread (costs would dominate).
+min_stop_spread_multiple = 5
+
+[sizing]
+# Stop distance used for sizing is widened by this multiple of the spread (slippage allowance).
+slippage_buffer_spread_multiple = 1
+# Risk is multiplied by these in cautious conditions.
+event_caution_risk_multiplier = 0.5
+high_volatility_risk_multiplier = 0.5
+# Notional (lots x contract size x price) / equity must not exceed this.
+max_notional_leverage = 5
+
+[spread]
+# Recent H4 bars used for the median spread.
+lookback_bars = 500
+timeframe = "H4"

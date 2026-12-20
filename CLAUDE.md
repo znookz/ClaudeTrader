@@ -24,7 +24,7 @@ Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
 | journal-reporter | Daily report (Thai): trades opened, P/L, reason for each entry |
 
 ## Hard Rules
-- The bot never sends a live order without risk-manager approval.
+- The bot never sends an order without a risk-manager approval (`tools.risk.manager.evaluate`). Limits are in `config/risk.toml`; only the user changes them.
 - Default execution mode is paper/demo. Never switch to live on your own.
 - No hardcoded limits, symbols or timeframes in code; read them from `config/`.
 - Secrets (API keys, account numbers) live only in `.env`. Never print or commit them.

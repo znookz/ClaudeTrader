@@ -5,3 +5,4 @@ data/events/
 __pycache__/
 *.pyc
 .venv/
+journal/risk_state.json

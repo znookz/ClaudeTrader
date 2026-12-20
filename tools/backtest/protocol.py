@@ -15,6 +15,7 @@ from tools.analysis.report import load_validated
 from tools.data import store
 from tools.data.config import REPO_ROOT, data_dir, load_market_config
 from tools.news.config import load_events_config
+from tools.risk.config import load_risk_config
 from tools.strategy.base import validate_signals
 from tools.strategy.checks import check_no_lookahead
 from tools.strategy.loader import load_params, load_strategy
@@ -91,7 +92,7 @@ def vary(value, pct: float) -> list:
     return out
 
 
-def sensitivity(module, params, d1, h4, costs, blocked, lo, hi, bt_cfg) -> dict:
+def sensitivity(module, params, d1, h4, costs, blocked, lo, hi, bt_cfg, risk_pct) -> dict:
     variants = []
     for key, value in params.items():
         if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -99,7 +100,7 @@ def sensitivity(module, params, d1, h4, costs, blocked, lo, hi, bt_cfg) -> dict:
         for new in vary(value, bt_cfg["sensitivity"]["variation_pct"]):
             alt = {**params, key: new}
             trades = run_range(h4, build_signals(module, alt, d1, h4), costs, blocked, lo, hi)
-            m = summarize(trades, bt_cfg["run"]["risk_per_trade_pct"])
+            m = summarize(trades, risk_pct)
             variants.append({"param": key, "value": new, "trades": m["trades"], "profit_factor": m.get("profit_factor"), "expectancy_r": m.get("expectancy_r")})
     positive = [v for v in variants if v["expectancy_r"] is not None and v["expectancy_r"] > 0]
     return {"variants": variants, "positive_share": round(len(positive) / len(variants), 3) if variants else None}
@@ -124,7 +125,7 @@ def record_holdout_run(bt_cfg: dict, strategy: str, symbol: str, phash: str, met
     return previous
 
 
-def judge(report: dict, bt_cfg: dict) -> dict:
+def judge(report: dict, bt_cfg: dict, max_drawdown_pct: float) -> dict:
     crit = bt_cfg["criteria"]
     fails, warnings = [], []
     ins = report["in_sample"]
@@ -134,8 +135,8 @@ def judge(report: dict, bt_cfg: dict) -> dict:
     pf = ins.get("profit_factor")
     if pf is None or pf < crit["min_profit_factor"]:
         fails.append(f"in-sample の PF {pf} < {crit['min_profit_factor']}")
-    if ins.get("max_drawdown_pct", 0) > crit["max_drawdown_pct"]:
-        fails.append(f"最大 DD {ins['max_drawdown_pct']}% > {crit['max_drawdown_pct']}%")
+    if ins.get("max_drawdown_pct", 0) > max_drawdown_pct:
+        fails.append(f"最大 DD {ins['max_drawdown_pct']}% > risk 上限 {max_drawdown_pct}%（運用すれば停止していた）")
 
     windows = report["consistency"]
     share = sum(w["net_r"] > 0 for w in windows) / len(windows)
@@ -189,7 +190,8 @@ def evaluate_frames(
     if problems:
         raise ValueError(f"未来参照の疑い。バックテストを中止: {problems}")
 
-    risk_pct = bt_cfg["run"]["risk_per_trade_pct"]
+    risk_limits = load_risk_config()["limits"]
+    risk_pct = risk_limits["risk_per_trade_pct"]
     costs = build_costs(symbol, symbol_info, bt_cfg)
     blocked = blackout_mask(h4["time"], windows or [])
     signals = build_signals(module, params, d1, h4)
@@ -215,7 +217,7 @@ def evaluate_frames(
         "in_sample": summarize(ins_trades, risk_pct),
         "consistency": consistency(ins_trades, h4, 0, split, bt_cfg["run"]["consistency_windows"]),
         "stress": summarize(stress_trades, risk_pct),
-        "sensitivity": sensitivity(module, params, d1, h4, costs, blocked, 0, split, bt_cfg),
+        "sensitivity": sensitivity(module, params, d1, h4, costs, blocked, 0, split, bt_cfg, risk_pct),
         "controls": {},
         "holdout": {"run": False},
     }
@@ -236,7 +238,7 @@ def evaluate_frames(
         previous = record_holdout_run(bt_cfg, strategy, symbol, report["params_hash"], metrics)
         report["holdout"] = {"run": True, "metrics": metrics, "previous_runs": previous}
 
-    report["verdict"] = judge(report, bt_cfg)
+    report["verdict"] = judge(report, bt_cfg, risk_limits["max_drawdown_pct"])
     return report, ins_trades
 
 

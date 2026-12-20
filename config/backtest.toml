@@ -6,8 +6,7 @@ in_sample_fraction = 0.7
 # In-sample period is cut into this many equal time slices to check consistency.
 consistency_windows = 5
 report_dir = "backtests"
-# Used only for the equity curve and drawdown %. Real sizing belongs to risk-manager.
-risk_per_trade_pct = 1.0
+# Risk per trade for the equity curve and the drawdown limit come from config/risk.toml.
 control_symbols = ["EURUSD"]
 events_file = "data/events/events.json"
 
@@ -39,8 +38,8 @@ variation_pct = 25
 # All must hold for the strategy to pass. Thresholds are set before testing.
 min_trades = 30
 min_profit_factor = 1.2
-# Placeholder until risk-manager defines the limit in config/risk.
-max_drawdown_pct = 20
+# The max drawdown limit is config/risk.toml [limits].max_drawdown_pct: a strategy whose
+# backtest drawdown exceeds it would have halted the team.
 min_profitable_window_share = 0.6
 min_sensitivity_positive_share = 0.6
 stress_min_profit_factor = 1.0

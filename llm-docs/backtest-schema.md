@@ -20,7 +20,7 @@ trigger: Read before running, changing or interpreting a backtest, or before rea
 Metrics: `trades, win_rate, expectancy_r, total_r, profit_factor, max_drawdown_r, max_drawdown_pct, final_equity_multiple, avg_cost_r, gross_total_r, avg_bars_held, stopped_out_share`.
 
 ## Verdict
-`FAIL` | `IN_SAMPLE_PASSED_HOLDOUT_NOT_RUN` | `CRITERIA_MET`. Thresholds: `config/backtest.toml [criteria]`. `max_drawdown_pct` there is a placeholder until risk-manager owns the limit.
+`FAIL` | `IN_SAMPLE_PASSED_HOLDOUT_NOT_RUN` | `CRITERIA_MET`. Thresholds: `config/backtest.toml [criteria]`. The drawdown limit and the risk per trade come from `config/risk.toml`: a backtest drawdown above `max_drawdown_pct` means the team would have halted, so it fails.
 
 ## Rules
 - Run `check_no_lookahead` first (the protocol does).

@@ -17,7 +17,10 @@ Format: **Problem** -> **Cause** -> **Handling**.
 
 ## Process
 - Unverified external facts (FRED release names, `release/dates` behavior, MT5 symbol names) -> do not guess in config; code resolves by exact match and fails with close matches. Verify on the first live run and record the result here.
-- Config format drift: `config/risk.yaml` is YAML while the rest is TOML (stdlib `tomllib`, no extra dependency) -> convert to TOML in the risk-manager step.
+- Config format drift: `config/risk.yaml` was YAML while the rest is TOML (stdlib `tomllib`, no extra dependency) -> converted to `config/risk.toml` in the risk-manager step. All config is TOML.
+- One source of truth for limits: backtest used its own risk % and a placeholder drawdown -> now reads `config/risk.toml`. When two modules need the same number, read it from one config.
+- Sizing rounds down, never up; if the minimum lot exceeds the allowed risk the trade is rejected, not forced through.
+- A weak test line (`... if False else ...`) slipped in and always passed -> reread new tests for assertions that cannot fail.
 - Secrets in URLs: FRED puts `api_key` in the query string, so exceptions can leak it -> `get_json` re-raises with `from None` and a message without the URL; covered by a test.
 - Look-ahead: pivots need later bars to confirm -> `pivots()` never reports the last `window` bars; a test asserts truncating the data never changes earlier pivots. Keep this property for any new indicator.
 - Multi-timeframe look-ahead: a D1 bar labeled with its open time is still forming during that day -> join D1 onto H4 only via `attach_closed_bars` (D1 usable after open + 24h). Tests include deliberately cheating strategies to prove `check_no_lookahead` catches future peeking; if you change the check, keep those tests failing-on-cheat.

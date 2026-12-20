@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from tools.backtest.config import load_backtest_config
 from tools.data.config import REPO_ROOT
+from tools.risk.config import load_risk_config
 
 REPORT_CONFIG_PATH = REPO_ROOT / "config" / "report.toml"
 SIDE_LABEL = {1: "ซื้อ (Long)", -1: "ขาย (Short)"}
@@ -113,7 +113,7 @@ def main(argv: list[str]) -> int:
     cfg = load_report_config()["daily"]
     tz = cfg["display_timezone"]
     trades = load_trades(args.trades_csv, tz)
-    risk_pct = args.risk_pct if args.risk_pct is not None else load_backtest_config()["run"]["risk_per_trade_pct"]
+    risk_pct = args.risk_pct if args.risk_pct is not None else load_risk_config()["limits"]["risk_per_trade_pct"]
 
     start = pd.Timestamp(args.date or args.start).date() if (args.date or args.start) else min(trades["entry_day"])
     end = pd.Timestamp(args.date or args.end).date() if (args.date or args.end) else max(trades["exit_day"])

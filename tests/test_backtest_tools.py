@@ -12,8 +12,10 @@ from tools.backtest.config import load_backtest_config
 from tools.backtest.costs import Costs, build_costs, rollover_charges
 from tools.backtest.engine import blackout_mask, run_backtest
 from tools.backtest.metrics import summarize
+from tools.risk.config import load_risk_config
 
 BT = load_backtest_config()
+MAX_DD = load_risk_config()["limits"]["max_drawdown_pct"]
 POINT = 0.01
 ZERO_COSTS = Costs(
     point=POINT, swap_long_points=0, swap_short_points=0, rollover3days=3, rollover_hour_utc=21,
@@ -230,28 +232,28 @@ class ProtocolTest(unittest.TestCase):
         return base
 
     def test_judge_pending_until_holdout_run(self):
-        v = protocol.judge(self._report(), BT)
+        v = protocol.judge(self._report(), BT, MAX_DD)
         self.assertEqual(v["status"], protocol.STATUS_PENDING)
 
     def test_judge_fails_without_news_blackout(self):
-        v = protocol.judge(self._report(assumptions={"news_blackout_applied": False}), BT)
+        v = protocol.judge(self._report(assumptions={"news_blackout_applied": False}), BT, MAX_DD)
         self.assertEqual(v["status"], protocol.STATUS_FAIL)
         self.assertTrue(any("blackout" in f for f in v["fails"]))
 
     def test_judge_fails_on_cost_stress(self):
-        v = protocol.judge(self._report(stress={"profit_factor": 0.8}), BT)
+        v = protocol.judge(self._report(stress={"profit_factor": 0.8}), BT, MAX_DD)
         self.assertEqual(v["status"], protocol.STATUS_FAIL)
 
     def test_judge_control_failure_is_warning_only(self):
-        v = protocol.judge(self._report(controls={"EURUSD": {"profit_factor": 0.7}}), BT)
+        v = protocol.judge(self._report(controls={"EURUSD": {"profit_factor": 0.7}}), BT, MAX_DD)
         self.assertEqual(v["status"], protocol.STATUS_PENDING)
         self.assertEqual(len(v["warnings"]), 1)
 
     def test_judge_pass_needs_holdout_ok(self):
         ok = {"run": True, "metrics": {"trades": 15, "profit_factor": 1.3}, "previous_runs": []}
         bad = {"run": True, "metrics": {"trades": 15, "profit_factor": 0.8}, "previous_runs": []}
-        self.assertEqual(protocol.judge(self._report(holdout=ok), BT)["status"], protocol.STATUS_PASS)
-        self.assertEqual(protocol.judge(self._report(holdout=bad), BT)["status"], protocol.STATUS_FAIL)
+        self.assertEqual(protocol.judge(self._report(holdout=ok), BT, MAX_DD)["status"], protocol.STATUS_PASS)
+        self.assertEqual(protocol.judge(self._report(holdout=bad), BT, MAX_DD)["status"], protocol.STATUS_FAIL)
 
 
 class EndToEndTest(unittest.TestCase):
