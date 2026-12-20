@@ -1,0 +1,5 @@
+# Parameters for donchian_trend. Shared settings (trend, timeframes) come from config/analysis.toml.
+entry_window = 20
+exit_window = 10
+atr_period = 14
+stop_atr_multiple = 2.5

@@ -20,4 +20,7 @@ Format: **Problem** -> **Cause** -> **Handling**.
 - Config format drift: `config/risk.yaml` is YAML while the rest is TOML (stdlib `tomllib`, no extra dependency) -> convert to TOML in the risk-manager step.
 - Secrets in URLs: FRED puts `api_key` in the query string, so exceptions can leak it -> `get_json` re-raises with `from None` and a message without the URL; covered by a test.
 - Look-ahead: pivots need later bars to confirm -> `pivots()` never reports the last `window` bars; a test asserts truncating the data never changes earlier pivots. Keep this property for any new indicator.
+- Multi-timeframe look-ahead: a D1 bar labeled with its open time is still forming during that day -> join D1 onto H4 only via `attach_closed_bars` (D1 usable after open + 24h). Tests include deliberately cheating strategies to prove `check_no_lookahead` catches future peeking; if you change the check, keep those tests failing-on-cheat.
+- Look-ahead tests can pass by accident when cut points land on day boundaries -> use a bar count that is not a multiple of bars-per-day (tests use 1499 H4 bars).
+- Breakout levels must be `rolling(n).max().shift(1)`; otherwise the current bar is part of its own breakout level and never breaks out.
 - Generated data (`data/**/*.parquet`, `data/events/`) must stay in `.gitignore`; auto-push would otherwise publish it.

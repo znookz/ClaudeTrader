@@ -3,6 +3,7 @@
 import json
 import sys
 
+import numpy as np
 import pandas as pd
 
 from tools.data import store
@@ -32,6 +33,19 @@ def classify_trend(close: float, ema_fast: float, ema_slow: float, adx_value: fl
         if ema_fast < ema_slow and close < ema_fast:
             return TREND_DOWN
     return TREND_RANGE
+
+
+def trend_series(df: pd.DataFrame, tcfg: dict, warmup_bars: int = 0) -> pd.Series:
+    """全 bar の trend を一括計算（classify_trend と同じ規則）。先頭 warmup_bars 本は range 扱い。"""
+    close = df["close"]
+    fast, slow = ema(close, tcfg["ema_fast"]), ema(close, tcfg["ema_slow"])
+    strong = adx(df, tcfg["adx_period"]) >= tcfg["adx_trend_above"]
+    up = strong & (fast > slow) & (close > fast)
+    down = strong & (fast < slow) & (close < fast)
+    out = pd.Series(np.select([up, down], [TREND_UP, TREND_DOWN], default=TREND_RANGE), index=df.index)
+    if warmup_bars:
+        out.iloc[:warmup_bars] = TREND_RANGE
+    return out
 
 
 def analyze_trend(df: pd.DataFrame, tcfg: dict) -> dict:
