@@ -30,6 +30,7 @@ Everything else is identical: H1 regime, pullback to the EMA zone, Engulfing/Pin
 - The sample is now large enough to read: win rate is ~33-35%, which is the break-even rate for a 2R target (1 / 3 = 33.3%). Gross R is about zero. This is what random entries with these stops and targets would produce: **no detectable edge** from the setup, and the entry order does not create one. The limit variant has the best gross result (+12.6R over 233 trades = +0.05R per trade) but its costs (~0.06R per trade) cancel it.
 - **Executability**: 804-919 setups in-sample were skipped because the stop was wider than a minimum lot allows at 1,000 USD and 1% risk (max stop 9.84 USD), against 175-248 taken. About 80% of setups cannot be traded at this capital, and the ones that can are biased toward quiet, tight-stop moments.
 - Per the pre-registered rule this setup is **retired**. No version C.
+- **Random baseline (added later, news calendar applied, 500 runs)**: stop -0.087R vs random -0.087R (p = 0.48); market -0.070R vs -0.096R (p = 0.36); limit -0.015R vs -0.116R (p = 0.13). The setup is not distinguishable from random entries with the same stops, targets and costs. Random entries lose 0.09-0.12R per trade here (costs), so the limit variant's -0.015R is better than random but still negative and not significant.
 
 ## Expected failure modes
 - Without the room check, a 2R target often sits behind a nearby level: lower hit rate than v2 implies.

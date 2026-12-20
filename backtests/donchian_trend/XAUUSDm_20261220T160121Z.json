@@ -1,0 +1,230 @@
+{
+  "strategy": "donchian_trend",
+  "symbol": "XAUUSDm",
+  "params": {
+    "entry_window": 20,
+    "exit_window": 10,
+    "atr_period": 14,
+    "stop_atr_multiple": 2.5,
+    "trend": {
+      "ema_fast": 50,
+      "ema_slow": 200,
+      "adx_period": 14,
+      "adx_trend_above": 25
+    },
+    "timeframes": {
+      "direction": "D1",
+      "signal": "H4"
+    },
+    "timeframe_hours": {
+      "D1": 24,
+      "H4": 4,
+      "H1": 1,
+      "M15": 0.25
+    }
+  },
+  "params_hash": "1d0567103fae",
+  "generated_at_utc": "2026-12-20T16:01:16.121497+00:00",
+  "data": {
+    "h4_bars": 15694,
+    "first_bar": "2016-12-21T00:00:00+00:00",
+    "last_bar": "2026-12-18T20:00:00+00:00",
+    "in_sample_end": "2024-01-10T16:00:00+00:00"
+  },
+  "assumptions": {
+    "fill": "market=\u6b21\u306e bar \u306e\u59cb\u5024\u3001stop/limit=\u6709\u52b9\u671f\u9593\u5185\u306b\u4fa1\u683c\u304c\u89e6\u308c\u305f\u3068\u304d\u3002\u8cb7\u3044\u306f ask\u3001\u58f2\u308a\u306f bid",
+    "profile": "swing",
+    "costs": {
+      "slippage_spread_multiple": 0.5,
+      "stop_slippage_spread_multiple": 1.0,
+      "commission_points_round_turn": 0,
+      "rollover_hour_utc": 21,
+      "swap_mode_points": 1,
+      "stress_multiplier": 2
+    },
+    "swap_points_long": -468.3,
+    "swap_points_short": 0.0,
+    "news_blackout_applied": true,
+    "risk_per_trade_pct_for_equity_only": 1.0
+  },
+  "in_sample": {
+    "trades": 57,
+    "win_rate": 0.281,
+    "expectancy_r": 0.0943,
+    "total_r": 5.375,
+    "profit_factor": 1.175,
+    "max_drawdown_r": 10.272,
+    "max_drawdown_pct": 9.84,
+    "final_equity_multiple": 1.0407,
+    "avg_cost_r": 0.1277,
+    "gross_total_r": 12.651,
+    "avg_bars_held": 22.9,
+    "stopped_out_share": 0.316
+  },
+  "consistency": [
+    {
+      "start": "2016-12-21T00:00:00+00:00",
+      "end": "2018-05-20T08:00:00+00:00",
+      "trades": 0,
+      "net_r": 0.0
+    },
+    {
+      "start": "2018-05-20T08:00:00+00:00",
+      "end": "2019-10-17T16:00:00+00:00",
+      "trades": 20,
+      "net_r": -0.059
+    },
+    {
+      "start": "2019-10-17T16:00:00+00:00",
+      "end": "2021-03-16T00:00:00+00:00",
+      "trades": 11,
+      "net_r": 15.706
+    },
+    {
+      "start": "2021-03-16T00:00:00+00:00",
+      "end": "2022-08-13T08:00:00+00:00",
+      "trades": 8,
+      "net_r": -4.187
+    },
+    {
+      "start": "2022-08-13T08:00:00+00:00",
+      "end": "2024-01-10T16:00:00+00:00",
+      "trades": 18,
+      "net_r": -6.085
+    }
+  ],
+  "stress": {
+    "trades": 57,
+    "win_rate": 0.263,
+    "expectancy_r": -0.0527,
+    "total_r": -3.005,
+    "profit_factor": 0.915,
+    "max_drawdown_r": 12.513,
+    "max_drawdown_pct": 11.85,
+    "final_equity_multiple": 0.9581,
+    "avg_cost_r": 0.2844,
+    "gross_total_r": 13.206,
+    "avg_bars_held": 22.9,
+    "stopped_out_share": 0.316
+  },
+  "random_baseline": {
+    "runs": 500,
+    "strategy": {
+      "trades": 57,
+      "expectancy_r": 0.0943,
+      "total_r": 5.375,
+      "profit_factor": 1.175
+    },
+    "random": {
+      "trades_mean": 51.3,
+      "expectancy_r_mean": -0.0678,
+      "expectancy_r_std": 0.173,
+      "expectancy_r_p05": -0.3399,
+      "expectancy_r_p95": 0.2374,
+      "profit_factor_mean": 0.892
+    },
+    "p_value": 0.1557,
+    "z_score": 0.94,
+    "assumptions": "\u6226\u7565\u3068\u540c\u3058\u4ef6\u6570\u30fb\u58f2\u8cb7\u6bd4\u7387\u30fbstop \u8ddd\u96e2\u306e\u5206\u5e03\u30fb\u5229\u78ba\u500d\u7387\uff08\u306a\u3051\u308c\u3070\u5b9f\u7e3e\u306e\u4fdd\u6709\u671f\u9593\uff09\u30fb\u30b3\u30b9\u30c8\u30fb\u6642\u9593\u5e2f\u5236\u7d04\u3002stop \u8ddd\u96e2\u306f\u30dc\u30e9\u306b\u9023\u52d5\u3055\u305b\u3066\u3044\u306a\u3044"
+  },
+  "executability": {
+    "max_stop_distance_at_min_lot": null,
+    "min_stop_distance_vs_spread": null,
+    "signals_skipped_min_lot_in_sample": 0,
+    "signals_skipped_stop_too_tight_in_sample": 0,
+    "trades_in_sample": 57
+  },
+  "sensitivity": {
+    "variants": [
+      {
+        "param": "entry_window",
+        "value": 15,
+        "trades": 62,
+        "profit_factor": 1.078,
+        "expectancy_r": 0.0439
+      },
+      {
+        "param": "entry_window",
+        "value": 25,
+        "trades": 52,
+        "profit_factor": 1.198,
+        "expectancy_r": 0.1078
+      },
+      {
+        "param": "exit_window",
+        "value": 8,
+        "trades": 60,
+        "profit_factor": 1.121,
+        "expectancy_r": 0.0655
+      },
+      {
+        "param": "exit_window",
+        "value": 12,
+        "trades": 53,
+        "profit_factor": 1.185,
+        "expectancy_r": 0.1069
+      },
+      {
+        "param": "atr_period",
+        "value": 10,
+        "trades": 56,
+        "profit_factor": 1.236,
+        "expectancy_r": 0.1257
+      },
+      {
+        "param": "atr_period",
+        "value": 18,
+        "trades": 57,
+        "profit_factor": 1.167,
+        "expectancy_r": 0.0899
+      },
+      {
+        "param": "stop_atr_multiple",
+        "value": 1.875,
+        "trades": 64,
+        "profit_factor": 1.077,
+        "expectancy_r": 0.0528
+      },
+      {
+        "param": "stop_atr_multiple",
+        "value": 3.125,
+        "trades": 56,
+        "profit_factor": 1.089,
+        "expectancy_r": 0.0425
+      }
+    ],
+    "positive_share": 1.0
+  },
+  "controls": {
+    "EURUSDm": {
+      "trades": 46,
+      "win_rate": 0.261,
+      "expectancy_r": -0.3046,
+      "total_r": -14.012,
+      "profit_factor": 0.489,
+      "max_drawdown_r": 18.827,
+      "max_drawdown_pct": 17.27,
+      "final_equity_multiple": 0.8663,
+      "avg_cost_r": 0.0494,
+      "gross_total_r": -11.738,
+      "avg_bars_held": 21.3,
+      "stopped_out_share": 0.435
+    }
+  },
+  "holdout": {
+    "run": false
+  },
+  "profitable_window_share": 0.2,
+  "verdict": {
+    "status": "FAIL",
+    "fails": [
+      "in-sample \u306e PF 1.175 < 1.2",
+      "\u9ed2\u5b57\u533a\u9593\u306e\u5272\u5408 20% < 60%",
+      "\u30b3\u30b9\u30c82\u500d\u3067 PF 0.915 < 1.0",
+      "\u30e9\u30f3\u30c0\u30e0\u5165\u308a\u3068\u533a\u5225\u3067\u304d\u306a\u3044\uff08\u671f\u5f85\u5024 0.0943R\u3001\u30e9\u30f3\u30c0\u30e0\u5e73\u5747 -0.0678R\u3001p=0.1557 > 0.05\uff09"
+    ],
+    "warnings": [
+      "\u5bfe\u7167 EURUSDm \u3067 PF 0.489\uff08\u3053\u306e\u6226\u7565\u306f\u5bfe\u8c61 symbol \u56fa\u6709\u306e\u53ef\u80fd\u6027\uff09"
+    ]
+  }
+}
