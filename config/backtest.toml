@@ -1,0 +1,50 @@
+# Owned by backtester. Read by tools/backtest.
+
+[run]
+# Earlier part of the data is used for development; the last part is the holdout.
+in_sample_fraction = 0.7
+# In-sample period is cut into this many equal time slices to check consistency.
+consistency_windows = 5
+report_dir = "backtests"
+# Used only for the equity curve and drawdown %. Real sizing belongs to risk-manager.
+risk_per_trade_pct = 1.0
+control_symbols = ["EURUSD"]
+events_file = "data/events/events.json"
+
+[costs]
+# Market-order slippage as a multiple of the bar's spread (symbol-neutral).
+slippage_spread_multiple = 0.5
+stop_slippage_spread_multiple = 1.0
+# Round-turn commission in price points. 0 for spread-only accounts.
+commission_points_round_turn = 0
+# Daily rollover instant (UTC) at which swap is charged.
+rollover_hour_utc = 21
+# MT5 SYMBOL_SWAP_MODE_POINTS. Other modes need a manual swap below.
+swap_mode_points = 1
+# Costs are multiplied by this in the stress test.
+stress_multiplier = 2
+
+# Optional manual swap in points per day (negative = cost), used when the broker's
+# swap mode is not "points". Example:
+# [costs.swap_manual.XAUUSD]
+# long = -30
+# short = 10
+# rollover3days = 3
+
+[sensitivity]
+# Each numeric strategy parameter is varied by +/- this percent.
+variation_pct = 25
+
+[criteria]
+# All must hold for the strategy to pass. Thresholds are set before testing.
+min_trades = 30
+min_profit_factor = 1.2
+# Placeholder until risk-manager defines the limit in config/risk.
+max_drawdown_pct = 20
+min_profitable_window_share = 0.6
+min_sensitivity_positive_share = 0.6
+stress_min_profit_factor = 1.0
+holdout_min_trades = 10
+holdout_min_profit_factor = 1.0
+# Without the economic calendar the test ignores news risk, so it cannot pass.
+require_news_blackout = true

@@ -6,6 +6,7 @@ from tools.strategy.mtf import attach_closed_bars
 
 TREND_COLUMN = "d1_trend"
 EMPTY_STOP = float("nan")
+EMPTY_REASON = ""
 
 
 def generate_signals(d1: pd.DataFrame, h4: pd.DataFrame, params: dict) -> pd.DataFrame:
@@ -29,6 +30,12 @@ def generate_signals(d1: pd.DataFrame, h4: pd.DataFrame, params: dict) -> pd.Dat
     enter_short = ((close < prior_low) & (trend == TREND_DOWN)).astype(bool)
     stop = params["stop_atr_multiple"] * atr(h4, params["atr_period"])
 
+    reasons = pd.Series(EMPTY_REASON, index=h4.index, dtype=object)
+    for i in h4.index[enter_long]:
+        reasons[i] = f"D1 上昇トレンド、H4 終値 {close[i]:.2f} が直近{entry_n}本高値 {prior_high[i]:.2f} を上抜け"
+    for i in h4.index[enter_short]:
+        reasons[i] = f"D1 下降トレンド、H4 終値 {close[i]:.2f} が直近{entry_n}本安値 {prior_low[i]:.2f} を下抜け"
+
     return pd.DataFrame(
         {
             "time": h4["time"],
@@ -37,5 +44,6 @@ def generate_signals(d1: pd.DataFrame, h4: pd.DataFrame, params: dict) -> pd.Dat
             "exit_long": ((close < exit_low) | (trend == TREND_DOWN)).astype(bool),
             "exit_short": ((close > exit_high) | (trend == TREND_UP)).astype(bool),
             "stop_distance": stop.where(enter_long | enter_short, EMPTY_STOP),
+            "entry_reason": reasons,
         }
     )

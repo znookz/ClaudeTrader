@@ -21,6 +21,7 @@ Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
 | backtester | Tests with spread/swap/slippage; checks overfit and look-ahead bias |
 | risk-manager | Position sizing, drawdown limits; has veto |
 | execution-engineer | Builds and runs the order bot |
+| journal-reporter | Daily report (Thai): trades opened, P/L, reason for each entry |
 
 ## Hard Rules
 - The bot never sends a live order without risk-manager approval.

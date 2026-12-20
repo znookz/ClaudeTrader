@@ -23,4 +23,7 @@ Format: **Problem** -> **Cause** -> **Handling**.
 - Multi-timeframe look-ahead: a D1 bar labeled with its open time is still forming during that day -> join D1 onto H4 only via `attach_closed_bars` (D1 usable after open + 24h). Tests include deliberately cheating strategies to prove `check_no_lookahead` catches future peeking; if you change the check, keep those tests failing-on-cheat.
 - Look-ahead tests can pass by accident when cut points land on day boundaries -> use a bar count that is not a multiple of bars-per-day (tests use 1499 H4 bars).
 - Breakout levels must be `rolling(n).max().shift(1)`; otherwise the current bar is part of its own breakout level and never breaks out.
+- A report needs data the producer must emit: daily reports show "why we entered", so `entry_reason` became part of the strategy contract (validated, flows into the trades CSV). When a new output is wanted, add the field at the source, not in the report.
+- Backtest realism: bar prices are bid, so longs pay the spread on entry and shorts on exit; stops on shorts trigger on high + spread; gaps fill at the open, not the stop. Tests pin each of these.
+- A passing verdict must not mean "profitable": statuses only say pre-set criteria were met. Missing news calendar = automatic FAIL (fail closed).
 - Generated data (`data/**/*.parquet`, `data/events/`) must stay in `.gitignore`; auto-push would otherwise publish it.

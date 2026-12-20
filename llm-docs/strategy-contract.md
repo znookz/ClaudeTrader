@@ -20,6 +20,7 @@ generate_signals(d1: DataFrame, h4: DataFrame, params: dict) -> DataFrame
 | enter_long / enter_short | bool | open a position at the next H4 open. Never both True |
 | exit_long / exit_short | bool | close an open position at the next H4 open (ignored when flat) |
 | stop_distance | float | initial stop distance in price units from the fill; > 0 on entry rows, NaN otherwise |
+| entry_reason | str | one line, with numbers, saying why the entry fires (non-empty on entry rows, "" otherwise). Used verbatim by the daily report |
 
 Row t is the decision at the **close** of H4 bar t. Fill: open of bar t+1. Position size comes from risk-manager using `stop_distance`.
 

@@ -117,10 +117,11 @@ class ContractTest(unittest.TestCase):
                 "enter_short": [True, False, False, False, False],
                 "exit_long": False, "exit_short": False,
                 "stop_distance": [np.nan, np.nan, np.nan, np.nan, np.nan],
+                "entry_reason": "",
             }
         )
         errors = validate_signals(signals, h4)
-        self.assertEqual(len(errors), 2)
+        self.assertEqual(len(errors), 3)  # 両建て / stop 不正 / 理由が空
 
     def test_lookahead_check_catches_future_peek(self):
         h4 = make_h4("2022-01-03", 1000 + np.arange(H4_BARS, dtype=float))

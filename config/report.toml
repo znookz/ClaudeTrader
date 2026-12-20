@@ -1,0 +1,6 @@
+# Owned by journal-reporter. Read by tools/report.
+
+[daily]
+# Days are cut in this timezone (IANA name). "UTC" until the user chooses their own.
+display_timezone = "UTC"
+output_dir = "journal/reports"
