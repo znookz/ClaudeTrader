@@ -1,0 +1,7 @@
+# Owned by lead-trader. Read by tools/briefing.
+
+[briefing]
+output_dir = "journal/briefings"
+# Last closed H4 bar older than this (hours since it closed) = stale data: no entry candidate.
+# A weekend gap is ~48h, so a Sunday briefing is stale by design; refresh data first on a trading day.
+stale_data_hours = 30

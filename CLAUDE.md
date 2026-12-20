@@ -31,6 +31,9 @@ Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
 - No new dependencies without user instruction.
 - Backtest results are invalid unless spread, swap and slippage are modeled.
 
+## Workflow
+Routing, the path from strategy idea to demo bot, and hard stops: skill `team-workflow`. Daily plan: skill `daily-briefing`.
+
 ## Lessons
 - Read `llm-docs/lessons.md` before coding. When a mistake is found and fixed, append an entry (Problem -> Cause -> Handling).
 

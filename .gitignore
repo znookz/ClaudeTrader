@@ -11,3 +11,4 @@ journal/bot_log.jsonl
 journal/trades.csv
 journal/HALT
 journal/reports/
+journal/briefings/

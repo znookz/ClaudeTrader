@@ -57,12 +57,10 @@ def stale_warnings(components: list[dict], today: date, max_days: int) -> list[s
     ]
 
 
-def main() -> int:
-    cfg = load_events_config()
+def compute_macro(cfg: dict, today: date) -> dict:
+    """FRED から取得して macro bias を計算する（API キーが必要）。"""
     mcfg = cfg["macro"]
-    today = datetime.now(timezone.utc).date()
     start = today - timedelta(days=mcfg["lookback_days"] + HISTORY_BUFFER_DAYS)
-
     components = [
         score_series(fred.series_observations(cfg, spec["id"], start), spec, mcfg["lookback_days"])
         for spec in mcfg["series"]
@@ -70,6 +68,11 @@ def main() -> int:
     result = aggregate(components, mcfg)
     result["as_of"] = today.isoformat()
     result["warnings"] = stale_warnings(components, today, mcfg["max_staleness_days"])
+    return result
+
+
+def main() -> int:
+    result = compute_macro(load_events_config(), datetime.now(timezone.utc).date())
     print(json.dumps(result, indent=2))
     return 0
 

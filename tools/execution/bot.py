@@ -17,10 +17,11 @@ from tools.analysis.config import load_analysis_config
 from tools.analysis.report import analyze_volatility
 from tools.backtest.config import load_backtest_config
 from tools.backtest.protocol import params_hash
+from tools.console import use_utf8_output
 from tools.data.config import load_market_config
 from tools.data.fetch import connect, load_env
 from tools.news.config import load_events_config
-from tools.news.event_calendar import Event, assess_event_risk
+from tools.news.event_calendar import assess_event_risk, load_events
 from tools.report.daily import load_report_config
 from tools.risk.config import load_risk_config
 from tools.risk.manager import (
@@ -55,16 +56,6 @@ class Context:
     display_tz: str
     paths: Paths
     send_orders: bool
-
-
-def load_events(path: Path) -> list[Event] | None:
-    """events.json から Event を作る。ファイルがなければ None（指標リスク不明）。"""
-    if not path.exists():
-        return None
-    return [
-        Event(e["name"], e["impact"], datetime.fromisoformat(e["time_utc"]))
-        for e in json.loads(path.read_text(encoding="utf-8"))
-    ]
 
 
 def _update_calendar_boundaries(ctx: Context, state: dict, risk_state, now: datetime) -> None:
@@ -248,6 +239,7 @@ def build_context(strategy: str, symbol: str, send_orders: bool) -> tuple[Contex
 
 
 def main(argv: list[str]) -> int:
+    use_utf8_output()
     exec_run = load_execution_config()["run"]
     p = argparse.ArgumentParser(description="demo 口座向け執行 bot")
     p.add_argument("--strategy", default=exec_run["strategy"])

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from tools.console import use_utf8_output
 from tools.data.config import REPO_ROOT
 from tools.risk.config import load_risk_config
 
@@ -102,6 +103,7 @@ def render_report(trades: pd.DataFrame, start, end, title: str, tz: str, risk_pc
 
 
 def main(argv: list[str]) -> int:
+    use_utf8_output()
     p = argparse.ArgumentParser(description="trades CSV から日次レポートを作る")
     p.add_argument("trades_csv", type=Path)
     p.add_argument("--date", help="この日だけ (YYYY-MM-DD)")

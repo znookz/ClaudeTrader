@@ -4,6 +4,7 @@ import json
 import sys
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from tools.data.config import REPO_ROOT
@@ -30,6 +31,16 @@ def event_time_utc(day: date, time_local: str, tz_name: str) -> datetime:
     hour, minute = (int(x) for x in time_local.split(":"))
     local = datetime.combine(day, time(hour, minute), tzinfo=ZoneInfo(tz_name))
     return local.astimezone(timezone.utc)
+
+
+def load_events(path: Path) -> list[Event] | None:
+    """events.json から Event を作る。ファイルがなければ None（指標リスク不明）。"""
+    if not path.exists():
+        return None
+    return [
+        Event(e["name"], e["impact"], datetime.fromisoformat(e["time_utc"]))
+        for e in json.loads(path.read_text(encoding="utf-8"))
+    ]
 
 
 def build_events(cfg: dict, start: date, end: date) -> list[Event]:

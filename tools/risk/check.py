@@ -5,6 +5,7 @@ import json
 import sys
 from dataclasses import asdict
 
+from tools.console import use_utf8_output
 from tools.data import store
 from tools.data.config import REPO_ROOT, data_dir, load_market_config
 
@@ -22,6 +23,7 @@ def recent_median_spread(base, symbol: str, cfg: dict) -> float:
 
 
 def main(argv: list[str]) -> int:
+    use_utf8_output()
     p = argparse.ArgumentParser(description="エントリー候補の risk 判定")
     p.add_argument("--symbol", required=True)
     p.add_argument("--side", required=True, choices=SIDES)

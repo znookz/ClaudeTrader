@@ -28,18 +28,28 @@ def check_mode(exec_cfg: dict, env_mode: str | None, account_is_demo: bool) -> s
     return mode
 
 
-def check_backtest_gate(strategy: str, params_hash: str, backtests_dir: Path) -> None:
-    """同じ params_hash の最新レポートが CRITERIA_MET（holdout 実施済み）でなければ注文を出さない。"""
-    reports = sorted((backtests_dir / strategy).glob("*.json")) if (backtests_dir / strategy).exists() else []
+STATUS_UNTESTED = "UNTESTED"
+
+
+def latest_backtest_status(strategy: str, params_hash: str, backtests_dir: Path) -> tuple[str, str | None]:
+    """同じ params_hash の最新レポートの verdict.status とファイル名。なければ ("UNTESTED", None)。"""
+    folder = backtests_dir / strategy
     matching = []
-    for path in reports:
+    for path in sorted(folder.glob("*.json")) if folder.exists() else []:
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, dict) and data.get("params_hash") == params_hash:
             matching.append((data.get("generated_at_utc", ""), path.name, data))
     if not matching:
-        raise ExecutionBlocked(f"{strategy} の現在のパラメータ({params_hash})のバックテスト報告がない")
+        return STATUS_UNTESTED, None
     _, name, latest = max(matching, key=lambda m: m[0])
-    status = latest.get("verdict", {}).get("status")
+    return latest.get("verdict", {}).get("status", STATUS_UNTESTED), name
+
+
+def check_backtest_gate(strategy: str, params_hash: str, backtests_dir: Path) -> None:
+    """同じ params_hash の最新レポートが CRITERIA_MET（holdout 実施済み）でなければ注文を出さない。"""
+    status, name = latest_backtest_status(strategy, params_hash, backtests_dir)
+    if name is None:
+        raise ExecutionBlocked(f"{strategy} の現在のパラメータ({params_hash})のバックテスト報告がない")
     if status != STATUS_PASS:
         raise ExecutionBlocked(f"最新のバックテスト {name} の判定が {status}（{STATUS_PASS} が必要）")
 
