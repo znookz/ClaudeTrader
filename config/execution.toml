@@ -10,7 +10,7 @@ enabled = false
 
 [run]
 symbol = "XAUUSDm"
-strategy = "donchian_trend"
+strategy = "smc_fvg"
 # Identifies this bot's positions on the account.
 magic = 20260101
 poll_seconds = 60
@@ -20,7 +20,9 @@ max_signal_age_minutes = 60
 history_days_direction = 900
 history_days_signal = 300
 # Orders are blocked unless the strategy's latest backtest (same params) reached CRITERIA_MET.
-require_backtest_pass = true
+# 2026-12-20: user overrode the risk-manager veto for demo forward-testing of smc_fvg
+# (backtest FAILED: PF 1.08, DD 16.8%). Purpose is data collection, not a claim of edge. Demo only.
+require_backtest_pass = false
 # Entries are blocked when data/events/events.json is missing (news risk unknown).
 require_event_calendar = true
 

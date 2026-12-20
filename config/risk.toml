@@ -3,8 +3,8 @@
 
 [account]
 currency = "USD"
-# Planned starting capital (user, 2026-12-20). Used only until the bot reads the broker's real equity.
-starting_balance = 1000
+# Demo account reset to 10000 USD by the user (2026-12-20); real start still planned at 1000. Used only until the bot reads the broker's real equity.
+starting_balance = 10000
 state_file = "journal/risk_state.json"
 
 [limits]
