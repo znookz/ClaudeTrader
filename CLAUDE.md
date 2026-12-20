@@ -4,7 +4,7 @@ Multi-agent trading team. Workspace for data, strategies, backtests and the exec
 
 ## Scope (current)
 - Market: gold (primary), EURUSD (control instrument). Forex/CFD via MT5. Broker symbols are `XAUUSDm` / `EURUSDm` (Exness demo, server time UTC); skills say XAUUSD for the instrument, config uses the broker names.
-- Style: Swing. D1 = direction, H4 = signal. Day trading is a later phase.
+- Style: Day trading (user decision 2026-12-20): H1 = direction, M15 = signal, flat by 20:45 UTC. Swing (D1/H4) was tested first and is still supported by the tools. Nine strategy variants have been tested on the gold history; none passed or beat random entries (see `llm-docs/lessons.md`).
 - Language: Python.
 - Mode: demo / paper only. Live trading requires an explicit user instruction in chat.
 

@@ -1,0 +1,27 @@
+# orb_gold: opening range breakout at the London and New York opens. Rules and pre-registered criteria: spec.md
+profile = "intraday"
+
+# Opening range = the first or_bars M15 bars of each session window.
+or_bars = 2
+rr = 2.0
+# Stop position inside the range, measured from the broken side: 0.5 = midpoint, 1.0 = the opposite side of the range.
+stop_fraction = 0.5
+
+[timeframes]
+direction = "H1"
+signal = "M15"
+
+# Times are local to each market (daylight saving is handled by the time zone).
+[[sessions]]
+name = "London"
+tz = "Europe/London"
+or_start_local = "08:00"
+last_entry_local = "11:00"
+exit_local = "12:30"
+
+[[sessions]]
+name = "New York"
+tz = "America/New_York"
+or_start_local = "08:30"
+last_entry_local = "11:30"
+exit_local = "13:00"
