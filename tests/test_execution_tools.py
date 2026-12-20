@@ -14,6 +14,7 @@ from tools.execution import bot
 from tools.execution.broker import DealSummary, OrderResult, Position, Quote
 from tools.execution.config import Paths, load_execution_config
 from tools.execution.journal import append_trade, log_event
+from tools.execution.smoke import run_smoke
 from tools.execution.safety import ExecutionBlocked, check_backtest_gate, check_mode
 from tools.news.config import load_events_config
 from tools.report.daily import load_trades, render_day
@@ -298,6 +299,59 @@ class SafetyTest(unittest.TestCase):
             check_backtest_gate("s", "h1", base)  # 最新が合格
             with self.assertRaises(ExecutionBlocked):
                 check_backtest_gate("s", "other_hash", base)  # パラメータが違えば不可
+
+
+class SmokeBroker(FakeBroker):
+    def __init__(self, fail_close=False, **kw):
+        super().__init__(**kw)
+        self.fail_close = fail_close
+
+    def close_position(self, position, deviation):
+        self.closes.append(position.id)
+        if self.fail_close:
+            return OrderResult(False, "rejected")
+        self.positions = []
+        return OrderResult(True, "done")
+
+
+class SmokeTest(BotTestCase):
+    def run_smoke(self, broker=None):
+        self.broker = broker or SmokeBroker()
+        return run_smoke(self.ctx(stub_strategy(), send_orders=False), NOW, sleep=lambda s: None)
+
+    def test_opens_and_closes_with_risk_sized_lots_and_touches_no_state(self):
+        code = self.run_smoke()
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.broker.orders), 1)
+        self.assertEqual(self.broker.closes, [7])
+        self.assertEqual(self.broker.positions, [])
+        self.assertFalse(self.paths.trades_csv.exists())
+        self.assertFalse(self.paths.risk_state.exists())
+        self.assertFalse(self.paths.bot_state.exists())
+
+    def test_halt_file_blocks(self):
+        self.paths.halt_file.write_text("")
+        self.assertEqual(self.run_smoke(), 2)
+        self.assertEqual(self.broker.orders, [])
+
+    def test_missing_event_calendar_blocks(self):
+        self.paths.events_json.unlink()
+        self.assertEqual(self.run_smoke(), 2)
+        self.assertEqual(self.broker.orders, [])
+
+    def test_risk_rejection_blocks(self):
+        self.assertEqual(self.run_smoke(SmokeBroker(equity=50.0)), 2)  # 最小ロットでもリスク超過
+        self.assertEqual(self.broker.orders, [])
+
+    def test_existing_smoke_position_blocks(self):
+        broker = SmokeBroker()
+        broker.positions = [Position(9, "XAUUSD", 1, 0.01, 2035.0, 2000.0, pd.Timestamp(NOW))]
+        self.assertEqual(self.run_smoke(broker), 2)
+        self.assertEqual(broker.orders, [])
+
+    def test_failed_close_is_reported(self):
+        self.assertEqual(self.run_smoke(SmokeBroker(fail_close=True)), 4)
+        self.assertEqual(len(self.broker.closes), EXEC["smoke"]["close_attempts"])
 
 
 class JournalTest(unittest.TestCase):

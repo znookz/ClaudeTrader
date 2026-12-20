@@ -38,3 +38,13 @@ trades_csv = "journal/trades.csv"
 event_log = "journal/bot_log.jsonl"
 # Create this file to stop all new entries immediately.
 halt_file = "journal/HALT"
+
+[smoke]
+# --smoke-test: open one position and close it at once on the demo account, to prove orders reach the broker.
+# Sized by the risk manager from this stop distance (price units, for run.symbol); a wide stop keeps lots small.
+stop_distance = 25.0
+# Separate magic so the strategy bot never sees or reconciles the test position.
+magic = 20260102
+# Wait this long after the fill before closing, and retry the close this many times.
+hold_seconds = 2
+close_attempts = 3

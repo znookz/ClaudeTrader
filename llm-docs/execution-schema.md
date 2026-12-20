@@ -24,3 +24,6 @@ Default is dry-run: decisions are logged, nothing is sent. `--send-orders` sends
 
 ## Limits of this bot
 One symbol, one position at a time. SL is placed with the order relative to the quote, not the fill. Polling every `poll_seconds`; if the PC sleeps, the server-side stop still protects open positions, entries are skipped when the signal is stale.
+
+## Smoke test (`--smoke-test`, `tools/execution/smoke.py`)
+`python -m tools.execution.bot --smoke-test`: demo only (same `check_mode`). Opens one long and closes it at once to prove orders reach the broker. Lots come from `evaluate` using `[smoke].stop_distance`; halt file, missing event calendar and risk rejection block it. Uses `[smoke].magic` (the strategy bot never sees it). Writes only `bot_log.jsonl` (`smoke_*` events); `trades.csv`, `risk_state.json`, `bot_state.json` are untouched. The backtest gate does not apply (not a strategy order). Exit: 0 ok, 2 blocked, 4 open/close failed (a failed close prints a warning; the position has a server-side stop).

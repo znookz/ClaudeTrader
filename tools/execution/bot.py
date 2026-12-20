@@ -1,6 +1,6 @@
 """demo 口座向けの執行 bot。H4 の確定足ごとに 1 ステップ処理する。
 既定は dry-run（判断とログのみ）。注文は --send-orders を付けたときだけ。
-実行: python -m tools.execution.bot [--once] [--send-orders]"""
+実行: python -m tools.execution.bot [--once] [--send-orders] [--smoke-test]"""
 import argparse
 import json
 import os
@@ -34,6 +34,7 @@ from tools.strategy.loader import load_params, load_strategy
 from .broker import Broker, MT5Broker
 from .config import Paths, load_execution_config, resolve_paths
 from .journal import append_trade, load_json, log_event, save_json
+from .smoke import run_smoke
 from .safety import ExecutionBlocked, check_backtest_gate, check_mode, is_halted
 
 SOURCE_DEMO = "demo"
@@ -245,17 +246,25 @@ def main(argv: list[str]) -> int:
     p.add_argument("--strategy", default=exec_run["strategy"])
     p.add_argument("--symbol", default=exec_run["symbol"])
     p.add_argument("--send-orders", action="store_true", help="実際に注文を出す（省略時は dry-run）")
+    p.add_argument("--smoke-test", action="store_true", help="demo 口座で最小限の建玉→即決済を 1 回行い、注文経路を確認して終了")
     p.add_argument("--once", action="store_true", help="1 ステップだけ実行して終了")
     args = p.parse_args(argv)
 
     try:
-        ctx, mt5 = build_context(args.strategy, args.symbol, args.send_orders)
+        # smoke-test は戦略の backtest ゲートの対象外（戦略の注文ではない）。mode/demo の確認は build_context で行う
+        ctx, mt5 = build_context(args.strategy, args.symbol, args.send_orders and not args.smoke_test)
     except ExecutionBlocked as e:
         print(f"[BLOCKED] {e}")
         return 2
     except RuntimeError as e:  # MT5 未起動・未ログインなど
         print(f"[ERROR] {e}")
         return 3
+
+    if args.smoke_test:
+        try:
+            return run_smoke(ctx, datetime.now(timezone.utc))
+        finally:
+            mt5.shutdown()
 
     print(f"[START] {args.strategy} {args.symbol} {'注文あり(demo)' if args.send_orders else 'dry-run'}")
     try:
