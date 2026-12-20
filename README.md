@@ -1,9 +1,14 @@
 # ClaudeTrader
 
-ทีม Agent สำหรับเทรดทอง (XAUUSD) แบบ Swing บน MT5 **บัญชี demo เท่านั้น** กฎของทีมอยู่ใน [CLAUDE.md](CLAUDE.md)
+ทีม Agent สำหรับวิเคราะห์และเฝ้าตลาดทอง (XAUUSD) บน MT5 **บัญชี demo เท่านั้น** กฎของทีมอยู่ใน [CLAUDE.md](CLAUDE.md)
 
 ## ทีม 9 ตำแหน่ง
 lead-trader, data-engineer, technical-analyst, news-macro-analyst, strategy-developer, backtester, risk-manager, execution-engineer, journal-reporter (รายละเอียดใน `.claude/agents/` และ `.claude/skills/`)
+
+## สถานะปัจจุบัน (20 ธ.ค. 2026): โหมดเฝ้าตลาด
+ทดสอบกลยุทธ์ไป 11 รูปแบบบนทองแล้ว ไม่มีตัวไหนผ่านเกณฑ์หรือชนะการเข้าไม้แบบสุ่มได้อย่างน่าเชื่อถือ (รายละเอียดใน `llm-docs/lessons.md` และ `strategies/*/spec.md`) จึงหยุดหากลยุทธ์ชั่วคราว ใช้ระบบเป็นเครื่องมือเฝ้าตลาดและ briefing รายวัน และเก็บบัญชี demo ไว้เรียนรู้ ไม่ส่ง order จนกว่าจะมีสมมติฐานหรือข้อมูลที่ดีกว่า ตอนที่ถึงเวลากลับมาหากลยุทธ์ ข้อจำกัดหลักคือทุน $1,000 (stop ทองกว้างได้ไม่เกิน ~$9.8 ต้นทุนต่อไม้จึงสูง) และข้อมูล M15 ที่มีแค่ ~2 ปี
+
+เริ่มวันทำการ: `.venv\Scripts\python.exe -m tools.data.update` แล้ว `.venv\Scripts\python.exe -m tools.briefing.daily` (ไม่ใส่ `--strategy` = โหมดเฝ้าตลาด) อ่านผลที่ `journal/briefings/`
 
 ## คำสั่งที่ใช้บ่อย (รันที่โฟลเดอร์โปรเจกต์)
 | ทำอะไร | คำสั่ง |

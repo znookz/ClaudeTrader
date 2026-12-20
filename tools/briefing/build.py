@@ -13,6 +13,8 @@ from tools.strategy.base import validate_signals
 ACTION_NO_SIGNAL = "NO_SIGNAL"
 ACTION_BLOCKED = "BLOCKED"
 ACTION_CANDIDATE = "CANDIDATE"
+ACTION_MONITOR = "MONITOR"  # 承認済みの戦略がない間の『見るだけ』モード
+STATUS_NONE = "NONE"
 STATUS_PASS = "CRITERIA_MET"
 SIDE_LABEL = {1: "ซื้อ (Long)", -1: "ขาย (Short)"}
 MACRO_BULLISH = "bullish"
@@ -40,12 +42,15 @@ def build_briefing(
     technical = analyze(symbol, tech_direction, tech_signal, analysis_cfg)
     event = assess_event_risk(events, now, events_cfg) if events is not None else None
 
-    signals = module.generate_signals(d1, h4, params)
-    contract_errors = validate_signals(signals, h4)
-    if contract_errors:
-        raise ValueError(f"signal が contract に違反: {contract_errors}")
-    row = signals.iloc[-1]
-    side = _signal_side(row)
+    if module is None:  # 監視モード: 戦略なし。シグナルは出さず、相場の状況だけを出す
+        row, side = None, 0
+    else:
+        signals = module.generate_signals(d1, h4, params)
+        contract_errors = validate_signals(signals, h4)
+        if contract_errors:
+            raise ValueError(f"signal が contract に違反: {contract_errors}")
+        row = signals.iloc[-1]
+        side = _signal_side(row)
 
     blockers: list[str] = []
     warnings: list[str] = []
@@ -77,7 +82,7 @@ def build_briefing(
     if stale and not side:
         warnings.append(f"ข้อมูลเก่า {age_hours:.0f} ชม.")
 
-    action = ACTION_NO_SIGNAL if not side else ACTION_BLOCKED if blockers else ACTION_CANDIDATE
+    action = ACTION_MONITOR if module is None else ACTION_NO_SIGNAL if not side else ACTION_BLOCKED if blockers else ACTION_CANDIDATE
     plan = {"action": action, "blockers": blockers, "warnings": warnings}
     if side:
         plan.update(
@@ -91,7 +96,8 @@ def build_briefing(
         "event_risk": event, "macro": macro, "macro_error": macro_error, "technical": technical,
         "strategy_status": strategy_status,
         "signal": {
-            "side": side, "exit_long": bool(row["exit_long"]), "exit_short": bool(row["exit_short"]),
+            "side": side, "exit_long": False if row is None else bool(row["exit_long"]),
+            "exit_short": False if row is None else bool(row["exit_short"]),
             "stop_distance": None if not side else float(row["stop_distance"]),
         },
         "account": {"equity": risk_state.equity, "consecutive_losses": risk_state.consecutive_losses, "open_positions": risk_state.open_positions},
@@ -103,13 +109,14 @@ def render_markdown(b: dict) -> str:
     """ユーザー向け（タイ語）の briefing。"""
     plan, tech = b["plan"], b["technical"]
     action_text = {
+        ACTION_MONITOR: "โหมดเฝ้าตลาด: ยังไม่มีกลยุทธ์ที่ผ่านเกณฑ์ → **ไม่เทรด** (ข้อมูลด้านล่างไว้ติดตามสถานการณ์เท่านั้น)",
         ACTION_NO_SIGNAL: "ไม่มีสัญญาณเข้า → ไม่เทรด",
         ACTION_BLOCKED: "มีสัญญาณแต่ **ไม่เทรด** (ติดเงื่อนไขด้านล่าง)",
         ACTION_CANDIDATE: "**มีไม้ที่ผ่านทุกด่าน รออนุมัติจากคุณ**",
     }[plan["action"]]
 
-    lines = [f"# Briefing {b['symbol']} ({b['strategy']})", f"สร้างเมื่อ {b['generated_at_utc']} UTC", "", f"## สรุป: {action_text}", ""]
-    if plan["action"] != ACTION_NO_SIGNAL:
+    lines = [f"# Briefing {b['symbol']} ({b['strategy'] or 'โหมดเฝ้าตลาด'})", f"สร้างเมื่อ {b['generated_at_utc']} UTC", "", f"## สรุป: {action_text}", ""]
+    if plan["action"] in (ACTION_BLOCKED, ACTION_CANDIDATE):
         lines += [
             f"- ทิศ: {SIDE_LABEL[plan['side']]} | stop ห่าง {plan['stop_distance']:.3f} | ขนาดที่ risk-manager คำนวณ: {plan['lots']:g} lot "
             f"(เสี่ยง ${plan['risk_money']:.2f} = {plan['risk_pct']:.2f}% ของทุน)",
@@ -123,8 +130,9 @@ def render_markdown(b: dict) -> str:
     ev, macro = b["event_risk"], b["macro"]
     lines += ["", "## ข่าวและ macro"]
     if ev:
-        nxt = ev["upcoming"][0] if ev["upcoming"] else None
-        lines.append(f"- ความเสี่ยงข่าว: **{ev['event_risk']}**" + (f" | ข่าวถัดไป: {nxt['name']} {nxt['time_utc']} ({nxt['impact']})" if nxt else ""))
+        lines.append(f"- ความเสี่ยงข่าว: **{ev['event_risk']}**")
+        for e in ev["upcoming"][:4]:
+            lines.append(f"  - ข่าวถัดไป: {e['name']} {e['time_utc']} ({e['impact']})")
     else:
         lines.append("- ความเสี่ยงข่าว: ไม่ทราบ (ไม่มีปฏิทินข่าว)")
     lines.append(f"- macro bias ของทอง: **{macro['macro_bias']}** (คะแนน {macro['score']})" if macro else f"- macro bias: ไม่มีข้อมูล ({b['macro_error']})")
@@ -142,7 +150,8 @@ def render_markdown(b: dict) -> str:
     acct = b["account"]
     lines += [
         "", "## กลยุทธ์และบัญชี",
-        f"- สถานะ backtest ของ {b['strategy']}: **{b['strategy_status']}**",
+        (f"- สถานะ backtest ของ {b['strategy']}: **{b['strategy_status']}**" if b["strategy"] else
+         "- ไม่มีกลยุทธ์ที่ใช้งาน (11 รูปแบบที่ทดสอบไม่ผ่านเกณฑ์ ดู llm-docs/lessons.md)"),
         f"- ข้อมูลล่าสุด: แท่ง H4 {b['data']['last_h4_bar_utc']} (เก่า {b['data']['age_hours']} ชม.)",
         f"- บัญชี (จากไฟล์สถานะ ไม่ใช่เรียลไทม์): equity {acct['equity']:.2f} | แพ้ติดกัน {acct['consecutive_losses']} | ไม้เปิดอยู่ {acct['open_positions']}",
         "", "> briefing นี้ไม่ส่ง order การเข้าไม้ทำผ่าน bot เท่านั้น และต้องได้รับอนุมัติจากคุณ",

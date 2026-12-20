@@ -21,6 +21,9 @@ Writes `journal/briefings/<date>_<symbol>.md` (Thai, for the user) and `.json` (
 ```
 `event_risk` null = calendar file missing. `plan.side` and sizing fields exist only when a signal exists.
 
+## Monitor mode
+`python -m tools.briefing.daily` without `--strategy` builds the overview only: `strategy` null, `strategy_status` "NONE", `signal.side` 0, `plan.action` = `MONITOR` (never a candidate, no sizing). Warnings still apply (stale data, missing macro, calendar coverage). Freshness is judged on the D1/H4 data. Use it while no strategy has passed the backtest criteria.
+
 ## Decision rule (`tools/briefing/build.py`)
 - No entry signal on the latest closed H4 bar => `NO_SIGNAL`.
 - Signal present and **any** blocker => `BLOCKED`. Blockers: stale data (`config/briefing.toml`), strategy status not `CRITERIA_MET`, missing event calendar, any risk-manager rejection (`llm-docs/risk-schema.md`).

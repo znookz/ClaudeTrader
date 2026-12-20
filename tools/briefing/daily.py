@@ -25,7 +25,7 @@ from tools.risk.config import load_risk_config
 from tools.risk.manager import load_state
 from tools.strategy.loader import load_params, load_strategy
 
-from .build import build_briefing, render_markdown
+from .build import STATUS_NONE, build_briefing, render_markdown
 
 BRIEFING_CONFIG_PATH = REPO_ROOT / "config" / "briefing.toml"
 
@@ -40,7 +40,7 @@ def main(argv: list[str]) -> int:
     run_cfg = load_execution_config()["run"]
     p = argparse.ArgumentParser(description="trade plan の briefing（注文は出さない）")
     p.add_argument("--symbol", default=run_cfg["symbol"])
-    p.add_argument("--strategy", default=run_cfg["strategy"])
+    p.add_argument("--strategy", default=None, help="省略すると監視モード（戦略なし、シグナルなし）。戦略名を渡すとその戦略で判定する")
     p.add_argument("--refresh-data", action="store_true", help="先に MT5 からデータを更新する")
     args = p.parse_args(argv)
 
@@ -49,18 +49,21 @@ def main(argv: list[str]) -> int:
 
     market, risk_cfg = load_market_config(), load_risk_config()
     events_cfg, backtest_cfg = load_events_config(), load_backtest_config()
-    params, module = load_params(args.strategy), load_strategy(args.strategy)
-    tf = params["timeframes"]
     base = data_dir(market)
-
-    d1, _ = load_validated(base, args.symbol, tf["direction"], market)
-    h4, _ = load_validated(base, args.symbol, tf["signal"], market)
     analysis_cfg = load_analysis_config()
     atf = analysis_cfg["timeframes"]  # 概況（technical）は strategy の TF に関係なく D1 / H4
     technical_frames = (
         load_validated(base, args.symbol, atf["direction"], market)[0],
         load_validated(base, args.symbol, atf["signal"], market)[0],
     )
+    if args.strategy:
+        params, module = load_params(args.strategy), load_strategy(args.strategy)
+        tf = params["timeframes"]
+        d1, _ = load_validated(base, args.symbol, tf["direction"], market)
+        h4, _ = load_validated(base, args.symbol, tf["signal"], market)
+    else:  # 監視モード: 鮮度の判定は概況と同じ D1 / H4 で行う
+        params, module = {"timeframe_hours": market["timeframe_hours"], "timeframes": atf}, None
+        d1, h4 = technical_frames
     info = json.loads((base / args.symbol / store.SYMBOL_INFO_FILE).read_text(encoding="utf-8"))
     now = datetime.now(timezone.utc)
 
@@ -69,7 +72,10 @@ def main(argv: list[str]) -> int:
     except Exception as e:  # FRED キー未設定・通信失敗でも briefing は出す（macro は文脈情報）
         macro, macro_error = None, f"{type(e).__name__}: {e}"
 
-    status, _ = latest_backtest_status(args.strategy, params_hash(params), REPO_ROOT / backtest_cfg["run"]["report_dir"])
+    status = (
+        latest_backtest_status(args.strategy, params_hash(params), REPO_ROOT / backtest_cfg["run"]["report_dir"])[0]
+        if args.strategy else STATUS_NONE
+    )
     briefing = build_briefing(
         symbol=args.symbol, strategy=args.strategy, params=params, module=module, d1=d1, h4=h4, symbol_info=info,
         events=load_events(REPO_ROOT / backtest_cfg["run"]["events_file"]), macro=macro, macro_error=macro_error,

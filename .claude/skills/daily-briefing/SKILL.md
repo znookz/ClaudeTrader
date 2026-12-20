@@ -10,7 +10,7 @@ Schema and rules: `llm-docs/briefing-schema.md`.
 ## Steps
 1. **Data**: `.venv\Scripts\python.exe -m tools.data.update` (skill mt5-fetch). Stop and report if it errors.
 2. **Calendar**: `.venv\Scripts\python.exe -m tools.news.event_calendar` (skill event-calendar). Needs `FRED_API_KEY`; if missing, say so, the plan will be BLOCKED on any signal.
-3. **Briefing**: `.venv\Scripts\python.exe -m tools.briefing.daily` (add `--refresh-data` to do step 1 inside). It runs technical view, strategy signal, backtest status, macro bias and the risk-manager decision. Output: `journal/briefings/<date>_<symbol>.md` and `.json`.
+3. **Briefing**: `.venv\Scripts\python.exe -m tools.briefing.daily` (add `--refresh-data` to do step 1 inside). **Without `--strategy` it runs in monitor mode** (no strategy, no signal, no sizing): market overview only. This is the default while no strategy has reached `CRITERIA_MET` (project status since 2026-12-20). Pass `--strategy <name>` only for a strategy that has passed. It runs technical view, strategy signal, backtest status, macro bias and the risk-manager decision. Output: `journal/briefings/<date>_<symbol>.md` and `.json`.
 4. **News scan**: run the `news-scan` skill (web search) for the last 48h headlines the calendar cannot see (Fed speakers, geopolitics, central-bank buying). Add them under "ข่าวสด" in your answer, facts and interpretation separated. Material news that contradicts a CANDIDATE is a reason to recommend waiting; it does not change the tool's verdict.
 5. **Answer in Thai**, conclusion first: the action (no trade / blocked / candidate), then reasons, then what the user must decide.
 
