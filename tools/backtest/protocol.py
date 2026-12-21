@@ -93,6 +93,12 @@ def max_stop_distance(info: dict, spread_price: float, risk_cfg: dict) -> float:
     return risk_money / loss_per_price_unit - risk_cfg["sizing"]["slippage_buffer_spread_multiple"] * spread_price
 
 
+def sim_config(params: dict, bt_cfg: dict) -> dict:
+    """flat / blackout の時刻は strategy の params["intraday"] を優先する（strategy 側のセッション判定と必ず同じ値にする）。
+    params に intraday がなければ config/backtest.toml の [intraday] がそのまま使われる。"""
+    return {**bt_cfg, "intraday": params["intraday"]} if "intraday" in params else bt_cfg
+
+
 def make_sim(h4: pd.DataFrame, info: dict, windows, event_times, bt_cfg: dict, risk_cfg: dict, intraday: bool) -> Sim:
     if not intraday:
         return Sim(blocked=blackout_mask(h4["time"], windows or []))
@@ -278,7 +284,7 @@ def evaluate_frames(
     intraday = params.get("profile") == PROFILE_INTRADAY
     news_applied = (event_times is not None) if intraday else (windows is not None)
     costs = build_costs(symbol, symbol_info, bt_cfg)
-    sim = make_sim(h4, symbol_info, windows, event_times, bt_cfg, risk_cfg, intraday)
+    sim = make_sim(h4, symbol_info, windows, event_times, sim_config(params, bt_cfg), risk_cfg, intraday)
     signals = build_signals(module, params, d1, h4)
 
     split = int(len(h4) * bt_cfg["run"]["in_sample_fraction"])
@@ -324,7 +330,7 @@ def evaluate_frames(
             csplit = int(len(ch4) * bt_cfg["run"]["in_sample_fraction"])
             ccosts = build_costs(name, cinfo, bt_cfg)
             csignals = build_signals(module, params, cd1, ch4)
-            csim = make_sim(ch4, cinfo, windows, event_times, bt_cfg, risk_cfg, intraday)
+            csim = make_sim(ch4, cinfo, windows, event_times, sim_config(params, bt_cfg), risk_cfg, intraday)
             report["controls"][name] = summarize(run_range(ch4, csignals, ccosts, csim, 0, csplit), risk_pct)
         except (ValueError, NotImplementedError) as e:
             report["controls"][name] = {"skipped": str(e)}

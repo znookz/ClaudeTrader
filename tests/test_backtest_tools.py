@@ -320,5 +320,18 @@ class EndToEndTest(unittest.TestCase):
             protocol.evaluate_frames("cheat", module, self.params, "XAUUSD", self.d1, h4, self.info, [], BT, {}, False)
 
 
+class SimConfigTest(unittest.TestCase):
+    def test_params_intraday_overrides_global_config(self):
+        from tools.backtest.protocol import intraday_masks, sim_config
+        from tools.strategy.loader import load_params
+        bt_cfg = load_backtest_config()
+        times = pd.Series(pd.to_datetime(["2026-03-02 03:00", "2026-03-02 08:00", "2026-03-02 21:00"], utc=True))
+        default = sim_config(load_params("smc_fvg"), bt_cfg)["intraday"]
+        allday = sim_config(load_params("smc_fvg_allday"), bt_cfg)["intraday"]
+        self.assertEqual(default, bt_cfg["intraday"])  # 既存 strategy は config の値のまま
+        self.assertEqual(list(intraday_masks(times, None, default)[1]), [True, False, True])  # 07:00 前は flat
+        self.assertEqual(list(intraday_masks(times, None, allday)[1]), [False, False, True])  # allday は 03:00 も flat でない
+
+
 if __name__ == "__main__":
     unittest.main()
