@@ -1,0 +1,35 @@
+# m5_squeeze_burst - M5 volatility squeeze breakout scalp (trial 13)
+
+Status: **SPEC ONLY, not yet run** (written 2026-12-21). Definitions are Claude's; not tuned afterwards.
+
+## Hypothesis
+After a few quiet M5 bars (compression), a bar with a large body that closes near its extreme signals the start of an expansion that continues for a short time. Momentum continuation over ~30 minutes, different from `orb_gold` (fixed opening range) and `donchian_trend` (D1).
+
+## Definitions (closed M5 bars)
+- **Squeeze**: the mean true range of the last `squeeze_bars` (6) bars before the signal bar <= `squeeze_atr` (0.7) x ATR(`atr_period` 48) (the 4-hour baseline).
+- **Burst bar**: body >= `burst_body_atr` (1.2) x ATR(48), close within the top (long) or bottom (short) 25% of the bar's range, and close beyond the squeeze bars' high (long) or low (short).
+- **Session**: signal bar closes 07:30-19:00 UTC; flat at 20:45; news rules from `[intraday]`.
+
+## Rules (decision at the close of the burst bar)
+- **Entry**: market at the next M5 open (chasing; costs include the gap).
+- **Stop**: the burst bar's far extreme (long: low; short: high) minus/plus 0.1 x ATR(48); skipped if the stop is wider than `max_stop_atr` (2.0) x ATR(48).
+- **Target**: `rr` (1.2) x risk.
+- **Time stop**: close at the open of bar `max_hold_bars` (6) after entry.
+- One position at a time; `cooldown_bars` (6) after an exit.
+
+## Parameters (`params.toml`)
+`squeeze_bars` 6, `squeeze_atr` 0.7, `burst_body_atr` 1.2, `atr_period` 48, `rr` 1.2, `max_stop_atr` 2.0, `max_hold_bars` 6, `cooldown_bars` 6. Conventional values; not optimized.
+
+## Expected failure modes
+- False breakouts reverse right after entry; entering at the next open after a big bar pays most of the move's spread and slippage.
+- News bursts are blocked by the calendar, but unscheduled news is not.
+- Few signals if the squeeze condition is strict; report the filter funnel before reading P/L (lessons: funnel before judging).
+
+## What would falsify it
+The criteria below, or random entries with the same stops, targets and hold doing as well.
+
+## Pre-registered criteria (fixed before any run)
+Standard criteria of `config/backtest.toml [criteria]` (>= 30 trades, PF >= 1.2, drawdown within `risk.toml`, >= 60% profitable slices, >= 60% positive parameter neighbours, random-baseline p <= 0.05, cost x2 PF >= 1.0, news blackout applied). Plus: BUY and SELL must each be net positive (side check), and average cost must be below half of gross R per trade. No relaxation, no rescue variant (long-only, session-half, etc.). Holdout stays unopened until the in-sample criteria pass. Executability is counted and reported (stop >= 5 x spread; max stop for the minimum lot at the account size).
+
+## Selection note
+Trial 13 of the multiple-testing tally (11 earlier variants all retired, see `llm-docs/lessons.md`). With 14 variants a single p < 0.05 is expected by chance about 0.7 times; read p together with the side check and cost stress, not alone. Planned comparison account: GoldTest02 (10,000 USD demo) against GoldTest01 running smc_fvg.

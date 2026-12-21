@@ -2,7 +2,7 @@
 
 [market]
 symbols = ["XAUUSDm", "EURUSDm"]
-timeframes = ["D1", "H4", "H1", "M15"]
+timeframes = ["D1", "H4", "H1", "M15", "M5"]
 history_years = 10
 data_dir = "data"
 
@@ -12,6 +12,7 @@ D1 = 24
 H4 = 4
 H1 = 1
 M15 = 0.25
+M5 = 0.0833333333
 
 [broker]
 # IANA timezone of the MT5 server clock. Fetch refuses to run while empty.
