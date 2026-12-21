@@ -1,0 +1,316 @@
+{
+  "strategy": "m5_squeeze_burst",
+  "symbol": "XAUUSDm",
+  "params": {
+    "squeeze_bars": 6,
+    "squeeze_atr": 0.7,
+    "burst_body_atr": 1.2,
+    "close_extreme": 0.75,
+    "atr_period": 48,
+    "stop_buffer_atr": 0.1,
+    "max_stop_atr": 2.0,
+    "rr": 1.2,
+    "max_hold_bars": 6,
+    "cooldown_bars": 6,
+    "profile": "intraday",
+    "entry_start_utc": "07:30",
+    "timeframes": {
+      "direction": "M15",
+      "signal": "M5"
+    },
+    "trend": {
+      "ema_fast": 50,
+      "ema_slow": 200,
+      "adx_period": 14,
+      "adx_trend_above": 25
+    },
+    "timeframe_hours": {
+      "D1": 24,
+      "H4": 4,
+      "H1": 1,
+      "M15": 0.25,
+      "M5": 0.0833333333
+    },
+    "intraday": {
+      "session_start_utc": "07:00",
+      "last_entry_utc": "19:00",
+      "flat_time_utc": "20:45",
+      "news_block_before_min": 30,
+      "news_block_after_min": 60,
+      "news_flat_before_min": 15,
+      "limit_penetration_spread_multiple": 0.5
+    }
+  },
+  "params_hash": "cedcac825769",
+  "generated_at_utc": "2026-12-21T23:50:53.068859+00:00",
+  "data": {
+    "h4_bars": 49999,
+    "first_bar": "2026-04-10T00:20:00+00:00",
+    "last_bar": "2026-12-21T23:45:00+00:00",
+    "in_sample_end": "2026-10-06T09:00:00+00:00"
+  },
+  "assumptions": {
+    "fill": "market=\u6b21\u306e bar \u306e\u59cb\u5024\u3001stop/limit=\u6709\u52b9\u671f\u9593\u5185\u306b\u4fa1\u683c\u304c\u89e6\u308c\u305f\u3068\u304d\u3002\u8cb7\u3044\u306f ask\u3001\u58f2\u308a\u306f bid",
+    "profile": "intraday",
+    "costs": {
+      "slippage_spread_multiple": 0.5,
+      "stop_slippage_spread_multiple": 1.0,
+      "commission_points_round_turn": 0,
+      "rollover_hour_utc": 21,
+      "swap_mode_points": 1,
+      "stress_multiplier": 2
+    },
+    "swap_points_long": -473.9,
+    "swap_points_short": 0.0,
+    "news_blackout_applied": true,
+    "risk_per_trade_pct_for_equity_only": 1.0
+  },
+  "in_sample": {
+    "trades": 19,
+    "win_rate": 0.421,
+    "expectancy_r": -0.1464,
+    "total_r": -2.781,
+    "profit_factor": 0.6,
+    "max_drawdown_r": 3.381,
+    "max_drawdown_pct": 3.36,
+    "final_equity_multiple": 0.9721,
+    "avg_cost_r": 0.0598,
+    "gross_total_r": -1.645,
+    "avg_bars_held": 5.2,
+    "stopped_out_share": 0.211
+  },
+  "consistency": [
+    {
+      "start": "2026-04-10T00:20:00+00:00",
+      "end": "2026-05-15T21:16:00+00:00",
+      "trades": 2,
+      "net_r": -0.165
+    },
+    {
+      "start": "2026-05-15T21:16:00+00:00",
+      "end": "2026-06-20T18:12:00+00:00",
+      "trades": 5,
+      "net_r": -1.12
+    },
+    {
+      "start": "2026-06-20T18:12:00+00:00",
+      "end": "2026-07-26T15:08:00+00:00",
+      "trades": 4,
+      "net_r": 0.687
+    },
+    {
+      "start": "2026-07-26T15:08:00+00:00",
+      "end": "2026-08-31T12:04:00+00:00",
+      "trades": 3,
+      "net_r": -1.955
+    },
+    {
+      "start": "2026-08-31T12:04:00+00:00",
+      "end": "2026-10-06T09:00:00+00:00",
+      "trades": 5,
+      "net_r": -0.229
+    }
+  ],
+  "stress": {
+    "trades": 19,
+    "win_rate": 0.368,
+    "expectancy_r": -0.2462,
+    "total_r": -4.678,
+    "profit_factor": 0.403,
+    "max_drawdown_r": 4.768,
+    "max_drawdown_pct": 4.7,
+    "final_equity_multiple": 0.9539,
+    "avg_cost_r": 0.1698,
+    "gross_total_r": -1.452,
+    "avg_bars_held": 5.2,
+    "stopped_out_share": 0.211
+  },
+  "random_baseline": {
+    "skipped": "\u30c8\u30ec\u30fc\u30c9\u6570 19 < 20\uff08\u6bd4\u8f03\u3067\u304d\u306a\u3044\uff09"
+  },
+  "executability": {
+    "max_stop_distance_at_min_lot": 99.76,
+    "min_stop_distance_vs_spread": 1.2,
+    "signals_skipped_min_lot_in_sample": 0,
+    "signals_skipped_stop_too_tight_in_sample": 0,
+    "trades_in_sample": 19
+  },
+  "sensitivity": {
+    "variants": [
+      {
+        "param": "squeeze_bars",
+        "value": 4,
+        "trades": 40,
+        "profit_factor": 1.216,
+        "expectancy_r": 0.0619
+      },
+      {
+        "param": "squeeze_bars",
+        "value": 8,
+        "trades": 21,
+        "profit_factor": 0.631,
+        "expectancy_r": -0.1469
+      },
+      {
+        "param": "squeeze_atr",
+        "value": 0.5249999999999999,
+        "trades": 4,
+        "profit_factor": 0.32,
+        "expectancy_r": -0.2883
+      },
+      {
+        "param": "squeeze_atr",
+        "value": 0.875,
+        "trades": 85,
+        "profit_factor": 0.616,
+        "expectancy_r": -0.1585
+      },
+      {
+        "param": "burst_body_atr",
+        "value": 0.8999999999999999,
+        "trades": 81,
+        "profit_factor": 0.885,
+        "expectancy_r": -0.0446
+      },
+      {
+        "param": "burst_body_atr",
+        "value": 1.5,
+        "trades": 7,
+        "profit_factor": 0.209,
+        "expectancy_r": -0.3562
+      },
+      {
+        "param": "close_extreme",
+        "value": 0.5625,
+        "trades": 22,
+        "profit_factor": 0.609,
+        "expectancy_r": -0.1543
+      },
+      {
+        "param": "close_extreme",
+        "value": 0.9375,
+        "trades": 7,
+        "profit_factor": 1.461,
+        "expectancy_r": 0.1347
+      },
+      {
+        "param": "atr_period",
+        "value": 36,
+        "trades": 25,
+        "profit_factor": 0.784,
+        "expectancy_r": -0.0804
+      },
+      {
+        "param": "atr_period",
+        "value": 60,
+        "trades": 25,
+        "profit_factor": 0.509,
+        "expectancy_r": -0.2219
+      },
+      {
+        "param": "stop_buffer_atr",
+        "value": 0.07500000000000001,
+        "trades": 19,
+        "profit_factor": 0.603,
+        "expectancy_r": -0.1463
+      },
+      {
+        "param": "stop_buffer_atr",
+        "value": 0.125,
+        "trades": 19,
+        "profit_factor": 0.616,
+        "expectancy_r": -0.1353
+      },
+      {
+        "param": "max_stop_atr",
+        "value": 1.5,
+        "trades": 7,
+        "profit_factor": 0.702,
+        "expectancy_r": -0.1059
+      },
+      {
+        "param": "max_stop_atr",
+        "value": 2.5,
+        "trades": 23,
+        "profit_factor": 0.606,
+        "expectancy_r": -0.1507
+      },
+      {
+        "param": "rr",
+        "value": 0.8999999999999999,
+        "trades": 19,
+        "profit_factor": 0.667,
+        "expectancy_r": -0.1219
+      },
+      {
+        "param": "rr",
+        "value": 1.5,
+        "trades": 19,
+        "profit_factor": 0.643,
+        "expectancy_r": -0.1308
+      },
+      {
+        "param": "max_hold_bars",
+        "value": 4,
+        "trades": 19,
+        "profit_factor": 0.336,
+        "expectancy_r": -0.2089
+      },
+      {
+        "param": "max_hold_bars",
+        "value": 8,
+        "trades": 19,
+        "profit_factor": 0.799,
+        "expectancy_r": -0.0788
+      },
+      {
+        "param": "cooldown_bars",
+        "value": 4,
+        "trades": 19,
+        "profit_factor": 0.6,
+        "expectancy_r": -0.1464
+      },
+      {
+        "param": "cooldown_bars",
+        "value": 8,
+        "trades": 19,
+        "profit_factor": 0.6,
+        "expectancy_r": -0.1464
+      }
+    ],
+    "positive_share": 0.1
+  },
+  "controls": {
+    "EURUSDm": {
+      "trades": 20,
+      "win_rate": 0.6,
+      "expectancy_r": 0.0403,
+      "total_r": 0.806,
+      "profit_factor": 1.133,
+      "max_drawdown_r": 4.31,
+      "max_drawdown_pct": 4.24,
+      "final_equity_multiple": 1.0075,
+      "avg_cost_r": 0.2225,
+      "gross_total_r": 5.256,
+      "avg_bars_held": 3.8,
+      "stopped_out_share": 0.25
+    }
+  },
+  "holdout": {
+    "run": false
+  },
+  "profitable_window_share": 0.2,
+  "verdict": {
+    "status": "FAIL",
+    "fails": [
+      "in-sample \u306e\u30c8\u30ec\u30fc\u30c9\u6570 19 < 30",
+      "in-sample \u306e PF 0.6 < 1.2",
+      "\u9ed2\u5b57\u533a\u9593\u306e\u5272\u5408 20% < 60%",
+      "\u30b3\u30b9\u30c82\u500d\u3067 PF 0.403 < 1.0",
+      "\u30d1\u30e9\u30e1\u30fc\u30bf\u8fd1\u508d\u3067\u671f\u5f85\u5024\u30d7\u30e9\u30b9\u306e\u5272\u5408 0.1 < 0.6"
+    ],
+    "warnings": [
+      "\u30e9\u30f3\u30c0\u30e0\u57fa\u6e96\u3068\u306e\u6bd4\u8f03\u306a\u3057: \u30c8\u30ec\u30fc\u30c9\u6570 19 < 20\uff08\u6bd4\u8f03\u3067\u304d\u306a\u3044\uff09"
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # m5_sweep_reversal - liquidity sweep reversal at the London open (trial 14)
 
-Status: **SPEC ONLY, not yet run** (written 2026-12-21). Definitions are Claude's; not tuned afterwards.
+Status: **RETIRED (failed in-sample, 2026-12-22)**. Spec written 2026-12-21 before any run; holdout never opened. Definitions are Claude's; not tuned afterwards.
 
 ## Hypothesis
 Price often runs through the high or low of the Asian session at the London open, takes the resting orders, and closes back inside the range. Trading the failed breakout back into the range gives a close structural stop. This is the only one of the three that is a pattern-based (SMC-like) idea, so each definition is fixed here.
@@ -36,3 +36,18 @@ Standard criteria of `config/backtest.toml [criteria]` (>= 30 trades, PF >= 1.2,
 
 ## Selection note
 Trial 14 of the multiple-testing tally (11 earlier variants all retired, see `llm-docs/lessons.md`). With 14 variants a single p < 0.05 is expected by chance about 0.7 times; read p together with the side check and cost stress, not alone. Planned comparison account: GoldTest02 (10,000 USD demo) against GoldTest01 running smc_fvg.
+
+## Result (in-sample, XAUUSDm M5, 2026-04-10 to 2026-10-06; only ~8 months of M5 exist in MT5, so the in-sample is ~4 months; news calendar applied; holdout untouched)
+| Item | Value |
+|---|---|
+| Trades / win rate | 59 / 39.0% |
+| Net R / per trade | -10.2R / -0.173R |
+| Gross R / avg cost per trade | -3.6R / 0.113R |
+| Profit factor / at 2x costs | 0.702 / 0.393 |
+| Max drawdown | 11.45% (limit 10%) |
+| Random baseline | p = 0.629 (random mean -0.122R) |
+| EURUSDm control PF | - |
+
+- **Failed** the pre-registered criteria (PF < 1.2, profitable slices, cost stress, parameter neighbours; see the report in `backtests/m5_sweep_reversal/`). Retired; no variant, no rescue.
+- Gross R is already negative before costs, so costs are not the whole story. Trades per day in-sample: about 0.9 (63 trading days assumed), i.e. not clearly more frequent than `smc_fvg` (~0.6 per day).
+- The sample is short (about 4 months): the verdict is "no support", not "proven useless".

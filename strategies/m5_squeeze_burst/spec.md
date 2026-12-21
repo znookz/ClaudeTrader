@@ -1,6 +1,6 @@
 # m5_squeeze_burst - M5 volatility squeeze breakout scalp (trial 13)
 
-Status: **SPEC ONLY, not yet run** (written 2026-12-21). Definitions are Claude's; not tuned afterwards.
+Status: **RETIRED (failed in-sample, 2026-12-22)**. Spec written 2026-12-21 before any run; holdout never opened. Definitions are Claude's; not tuned afterwards.
 
 ## Hypothesis
 After a few quiet M5 bars (compression), a bar with a large body that closes near its extreme signals the start of an expansion that continues for a short time. Momentum continuation over ~30 minutes, different from `orb_gold` (fixed opening range) and `donchian_trend` (D1).
@@ -36,3 +36,18 @@ Standard criteria of `config/backtest.toml [criteria]` (>= 30 trades, PF >= 1.2,
 
 ## Selection note
 Trial 13 of the multiple-testing tally (11 earlier variants all retired, see `llm-docs/lessons.md`). With 14 variants a single p < 0.05 is expected by chance about 0.7 times; read p together with the side check and cost stress, not alone. Planned comparison account: GoldTest02 (10,000 USD demo) against GoldTest01 running smc_fvg.
+
+## Result (in-sample, XAUUSDm M5, 2026-04-10 to 2026-10-06; only ~8 months of M5 exist in MT5, so the in-sample is ~4 months; news calendar applied; holdout untouched)
+| Item | Value |
+|---|---|
+| Trades / win rate | 19 / 42.1% |
+| Net R / per trade | -2.8R / -0.146R |
+| Gross R / avg cost per trade | -1.6R / 0.060R |
+| Profit factor / at 2x costs | 0.600 / 0.403 |
+| Max drawdown | 3.4% |
+| Random baseline | not computed (< 20 trades) |
+| EURUSDm control PF | - |
+
+- **Failed** the pre-registered criteria (PF < 1.2, profitable slices, cost stress, parameter neighbours; see the report in `backtests/m5_squeeze_burst/`). Retired; no variant, no rescue.
+- Gross R is already negative before costs, so costs are not the whole story. Trades per day in-sample: about 0.3 (63 trading days assumed), i.e. not clearly more frequent than `smc_fvg` (~0.6 per day).
+- The sample is short (about 4 months): the verdict is "no support", not "proven useless".

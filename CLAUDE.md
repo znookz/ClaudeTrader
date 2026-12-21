@@ -4,7 +4,7 @@ Multi-agent trading team. Workspace for data, strategies, backtests and the exec
 
 ## Scope (current)
 - Market: gold (primary), EURUSD (control instrument). Forex/CFD via MT5. Broker symbols are `XAUUSDm` / `EURUSDm` (Exness demo, server time UTC); skills say XAUUSD for the instrument, config uses the broker names.
-- Style: Day trading (user decision 2026-12-20): H1 = direction, M15 = signal, flat by 20:45 UTC. Swing (D1/H4) was tested first and is still supported by the tools. Twelve strategy variants have been tested on the gold history (plus three M5 specs not yet run); none passed or beat random entries (see `llm-docs/lessons.md`).
+- Style: Day trading (user decision 2026-12-20): H1 = direction, M15 = signal, flat by 20:45 UTC. Swing (D1/H4) was tested first and is still supported by the tools. Fifteen strategy variants have been tested on the gold history; none passed or beat random entries (see `llm-docs/lessons.md`).
 - Language: Python.
 - Mode: demo / paper only. Live trading requires an explicit user instruction in chat.
 - **Status (2026-12-20): monitor mode.** Strategy search is paused by the user; no orders. Use the daily briefing without `--strategy`. Resume strategy work only with a new hypothesis or longer data, with a pre-registered spec (each new try counts toward the multiple-testing tally in `llm-docs/lessons.md`).

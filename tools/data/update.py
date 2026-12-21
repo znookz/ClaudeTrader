@@ -3,6 +3,8 @@
 import sys
 from datetime import datetime, timedelta, timezone
 
+from tools.console import use_utf8_output
+
 from . import fetch, store
 from .config import data_dir, load_market_config
 from .validate import validate_bars
@@ -11,6 +13,7 @@ DAYS_PER_YEAR = 365
 
 
 def main() -> int:
+    use_utf8_output()
     cfg = load_market_config()
     base = data_dir(cfg)
     tz_name = cfg["broker"]["server_timezone"]
