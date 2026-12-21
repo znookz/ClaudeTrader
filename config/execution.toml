@@ -10,7 +10,9 @@ enabled = false
 
 [run]
 symbol = "XAUUSDm"
-strategy = "smc_fvg"
+# 2026-12-22: user chose entries from 00:00 UTC (Asian session added). smc_fvg_allday = smc_fvg with only
+# session_start_utc 00:00; its backtest FAILED (trial 15: PF 0.966, net -9.1R). Demo data collection only.
+strategy = "smc_fvg_allday"
 # Identifies this bot's positions on the account.
 magic = 20260101
 poll_seconds = 60
