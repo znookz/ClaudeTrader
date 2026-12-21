@@ -49,3 +49,24 @@ Trial 15 of the multiple-testing tally: 11 variants retired earlier plus the thr
 - **Failed** 6 of the criteria: PF, drawdown, time slices, cost stress, parameter neighbours, random baseline; the side check also fails (SELL negative). Per the pre-registered rule it is retired; no variant.
 - Descriptive split by entry hour (read after the fact, not a criterion): 00:00-07:00 = 140 trades, -8.7R (-0.062R per trade), BUY -2.6R, SELL -6.1R; 07:00-19:00 = 254 trades, -2.1R. The Asian hours added trades with a negative result and nothing the data supports keeping. Do not conclude "07-19 is good": that part was +12.2R in the `smc_fvg` run and -2.1R here, because extra Asian orders change which later signals can be taken (one position/order at a time). The difference between the two is noise-sized, which is itself the finding: the +12R of `smc_fvg` is not robust to a small change of the entry set.
 - **Decision**: "trade all day" is not adopted. The bot keeps `smc_fvg` hours; that strategy itself still fails its criteria, and running it is a user override for demo data collection.
+
+## Forward-test decision rule (pre-registered 2026-12-22, before any trade of this epoch)
+Purpose: the demo bot runs `smc_fvg_allday` (user decision, 2026-12-22) to collect data for choosing the entry window. This rule fixes how that data may be used. It was written before any trade of the epoch and is not changed afterwards.
+
+**Sample.** Rows of `journal/trades.csv` with `strategy == smc_fvg_allday`, `source == demo` and `entry_time >= 2026-12-22T00:00:00Z`. The 2026-12-21 14:00 UTC trade is excluded (placed by the bot before the order-handling fix `1c6e3c7`, not the backtested order). An **epoch** ends when bot order logic, params or the strategy change (commit hash recorded here); trades of different epochs are never pooled.
+
+**Two windows only, fixed now:** A = entry hour 00:00-06:59 UTC (the Asian session added by this variant), D = entry hour 07:00-18:59 UTC (the original `smc_fvg` window). No other split (single hours, weekdays, sides, "hours that lost") may be used to choose a window: any other cut is a new trial with its own spec.
+
+**One decision, taken once.** At the first moment A has >= 100 closed trades (D will have more), or on 2027-12-31 whichever comes first. Before that, trades may be looked at but nothing is changed (except fixing a bug that endangers the account, which starts a new epoch and is logged in `lessons.md`).
+
+**Rule.** Keep the Asian session (A stays enabled) only if **both**:
+1. total net R of A > 0, and
+2. a one-sided bootstrap test of "mean net R per trade of A <= 0" gives p <= 0.05 (10,000 resamples of A's trades with replacement, seed 20261222).
+
+Otherwise (including "not enough trades by 2027-12-31" and any tie or doubt): **drop A**, i.e. set `session_start_utc = "07:00"` (go back to `smc_fvg` hours). The default is dropping because the backtest of this variant failed (trial 15). D is judged separately with the same two conditions on its own trades; failing them means the strategy has no support in either window and the bot should be stopped, not tuned.
+
+**Reading the result honestly.**
+- With ~100 trades the standard error of mean net R is about 0.11R (trade R has a standard deviation near 1.1R), so condition 2 needs a mean of roughly +0.18R per trade, far above the backtest's +0.05R. Failing is the expected outcome unless a real edge exists; "inconclusive" counts as drop.
+- Expected pace: A had ~140 backtest trades in ~18 months (~0.3 per day), so 100 trades take about a year. The 2027-12-31 cap is a deadline, not a promise of enough data.
+- Demo fills have no real latency or slippage, so demo results flatter live trading. Passing this rule would still only keep the window on demo; live trading needs the user's explicit instruction in chat.
+- Compare with the backtest only as a sanity check (sign and cost per trade), not as a criterion.
