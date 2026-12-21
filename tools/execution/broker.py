@@ -38,6 +38,15 @@ class OrderResult:
     message: str = ""
     position_id: int | None = None
     fill_price: float | None = None
+    order_id: int | None = None  # 待機注文（limit）の ticket。約定後はそのまま position_id になる
+
+
+@dataclass
+class PendingOrder:
+    id: int
+    side: int
+    level: float
+    expiry: pd.Timestamp | None
 
 
 @dataclass
@@ -59,7 +68,10 @@ class Broker(Protocol):
     def symbol_info(self, symbol: str) -> dict: ...
     def quote(self, symbol: str) -> Quote: ...
     def open_positions(self, symbol: str, magic: int) -> list[Position]: ...
-    def market_order(self, symbol: str, side: int, lots: float, stop_price: float, comment: str, magic: int, deviation: int) -> OrderResult: ...
+    def market_order(self, symbol: str, side: int, lots: float, stop_price: float, comment: str, magic: int, deviation: int, tp_price: float | None = None) -> OrderResult: ...
+    def place_limit_order(self, symbol: str, side: int, lots: float, level: float, stop_price: float, tp_price: float | None, expiry_utc: datetime, comment: str, magic: int) -> OrderResult: ...
+    def pending_orders(self, symbol: str, magic: int) -> list[PendingOrder]: ...
+    def cancel_order(self, order_id: int) -> OrderResult: ...
     def close_position(self, position: Position, deviation: int) -> OrderResult: ...
     def closed_deal_summary(self, position_id: int) -> DealSummary | None: ...
 
@@ -110,27 +122,76 @@ class MT5Broker:
             if result is None:
                 return OrderResult(False, f"order_send が None: {mt5.last_error()}")
             if result.retcode == mt5.TRADE_RETCODE_DONE:
-                return OrderResult(True, "done", fill_price=result.price)
+                return OrderResult(True, "done", fill_price=result.price, order_id=getattr(result, "order", None) or None)
             last = f"retcode={result.retcode} {result.comment}"
             if result.retcode != mt5.TRADE_RETCODE_INVALID_FILL:
                 break
         return OrderResult(False, last)
 
-    def market_order(self, symbol, side, lots, stop_price, comment, magic, deviation):
+    def market_order(self, symbol, side, lots, stop_price, comment, magic, deviation, tp_price=None):
         mt5 = self.mt5
         quote = self.quote(symbol)
         digits = mt5.symbol_info(symbol).digits
-        result = self._send({
+        request = {
             "action": mt5.TRADE_ACTION_DEAL, "symbol": symbol, "volume": lots,
             "type": mt5.ORDER_TYPE_BUY if side == 1 else mt5.ORDER_TYPE_SELL,
             "price": quote.ask if side == 1 else quote.bid, "sl": round(stop_price, digits),
             "deviation": deviation, "magic": magic, "comment": comment, "type_time": mt5.ORDER_TIME_GTC,
-        })
+        }
+        if tp_price is not None:
+            request["tp"] = round(tp_price, digits)
+        result = self._send(request)
         if result.ok:
             mine = self.open_positions(symbol, magic)
             if mine:
                 result.position_id = max(mine, key=lambda p: p.open_time).id
         return result
+
+    def _from_utc(self, ts: datetime) -> int:
+        """UTC の時刻を、MT5 が期待する『サーバー時刻を UTC とみなした epoch』に直す。"""
+        local = pd.Timestamp(ts).tz_convert(self.tz).tz_localize(None)
+        return int((local - pd.Timestamp(0)).total_seconds())
+
+    def place_limit_order(self, symbol, side, lots, level, stop_price, tp_price, expiry_utc, comment, magic):
+        """指値（待機注文）。期限は broker 側の expiration で切れる。MT5 実機でしか検証できない。"""
+        mt5 = self.mt5
+        digits = mt5.symbol_info(symbol).digits
+        request = {
+            "action": mt5.TRADE_ACTION_PENDING, "symbol": symbol, "volume": lots,
+            "type": mt5.ORDER_TYPE_BUY_LIMIT if side == 1 else mt5.ORDER_TYPE_SELL_LIMIT,
+            "price": round(level, digits), "sl": round(stop_price, digits),
+            "magic": magic, "comment": comment,
+            "type_time": mt5.ORDER_TIME_SPECIFIED, "expiration": self._from_utc(expiry_utc),
+        }
+        if tp_price is not None:
+            request["tp"] = round(tp_price, digits)
+        return self._send(request)
+
+    def pending_orders(self, symbol, magic):
+        mt5 = self.mt5
+        limit_types = {mt5.ORDER_TYPE_BUY_LIMIT: 1, mt5.ORDER_TYPE_SELL_LIMIT: -1}
+        found = mt5.orders_get(symbol=symbol)
+        if found is None:
+            code, message = mt5.last_error()
+            if code != 1:  # 1 = 成功（待機注文なし）。それ以外は取得失敗なので「消えた」と誤認しない
+                raise RuntimeError(f"orders_get 失敗: {code} {message}")
+            found = []
+        return [
+            PendingOrder(
+                id=o.ticket, side=limit_types[o.type], level=o.price_open,
+                expiry=self._to_utc(o.time_expiration) if o.time_expiration else None,
+            )
+            for o in found if o.magic == magic and o.type in limit_types
+        ]
+
+    def cancel_order(self, order_id):
+        mt5 = self.mt5
+        result = mt5.order_send({"action": mt5.TRADE_ACTION_REMOVE, "order": order_id})
+        if result is None:
+            return OrderResult(False, f"order_send が None: {mt5.last_error()}")
+        if result.retcode == mt5.TRADE_RETCODE_DONE:
+            return OrderResult(True, "done")
+        return OrderResult(False, f"retcode={result.retcode} {result.comment}")
 
     def close_position(self, position, deviation):
         mt5 = self.mt5

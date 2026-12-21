@@ -11,7 +11,7 @@ import pandas as pd
 
 from tools.analysis.config import load_analysis_config
 from tools.execution import bot
-from tools.execution.broker import DealSummary, OrderResult, Position, Quote
+from tools.execution.broker import DealSummary, OrderResult, PendingOrder, Position, Quote
 from tools.execution.config import Paths, load_execution_config
 from tools.execution.journal import append_trade, log_event
 from tools.execution.smoke import run_smoke
@@ -44,18 +44,24 @@ def make_bars(last_open: datetime, periods: int, freq: str, seed: int) -> pd.Dat
     )
 
 
-def stub_strategy(**flags):
-    """最後の bar にだけ指定の signal を立てる偽 strategy。"""
+def stub_strategy(extra=None, **flags):
+    """最後の bar にだけ指定の signal を立てる偽 strategy。extra は最後の bar だけに入れる任意列（entry_type など）。"""
     def generate_signals(d1, h4, params):
         n = len(h4)
         col = lambda name: np.array([False] * (n - 1) + [bool(flags.get(name, False))])
         enter = col("enter_long") | col("enter_short")
-        return pd.DataFrame({
+        frame = pd.DataFrame({
             "time": h4["time"], "enter_long": col("enter_long"), "enter_short": col("enter_short"),
             "exit_long": col("exit_long"), "exit_short": col("exit_short"),
             "stop_distance": np.where(enter, 20.0, np.nan),
             "entry_reason": np.where(enter, "テスト: H4 終値が高値を上抜け", ""),
         })
+        for name, value in (extra or {}).items():
+            text = isinstance(value, str)
+            column = np.full(n, "" if text else np.nan, dtype=object if text else float)
+            column[-1] = value
+            frame[name] = column
+        return frame
     return SimpleNamespace(generate_signals=generate_signals)
 
 
@@ -63,6 +69,7 @@ class FakeBroker:
     def __init__(self, now=NOW, equity=10_000.0, demo=True, spread_points=10):
         self.now, self.equity_value, self.demo, self.spread_points = now, equity, demo, spread_points
         self.positions, self.orders, self.closes, self.summary = [], [], [], None
+        self.limits, self.pending, self.cancelled = [], [], []
         self.set_time(now)
 
     def set_time(self, now):
@@ -77,8 +84,21 @@ class FakeBroker:
     def quote(self, symbol): return Quote(bid=2034.9, ask=2035.0, spread_points=self.spread_points)
     def open_positions(self, symbol, magic): return list(self.positions)
 
-    def market_order(self, symbol, side, lots, stop_price, comment, magic, deviation):
-        self.orders.append({"side": side, "lots": lots, "stop_price": stop_price, "comment": comment})
+    def place_limit_order(self, symbol, side, lots, level, stop_price, tp_price, expiry_utc, comment, magic):
+        self.limits.append({"side": side, "lots": lots, "level": level, "stop_price": stop_price, "tp_price": tp_price, "expiry": expiry_utc})
+        order_id = 500 + len(self.limits)
+        self.pending = [PendingOrder(order_id, side, level, pd.Timestamp(expiry_utc))]
+        return OrderResult(True, "done", order_id=order_id)
+
+    def pending_orders(self, symbol, magic): return list(self.pending)
+
+    def cancel_order(self, order_id):
+        self.cancelled.append(order_id)
+        self.pending = [o for o in self.pending if o.id != order_id]
+        return OrderResult(True, "done")
+
+    def market_order(self, symbol, side, lots, stop_price, comment, magic, deviation, tp_price=None):
+        self.orders.append({"side": side, "lots": lots, "stop_price": stop_price, "comment": comment, "tp_price": tp_price})
         self.positions = [Position(7, symbol, side, lots, 2035.0, stop_price, pd.Timestamp(NOW))]
         return OrderResult(True, "done", position_id=7, fill_price=2035.0)
 
@@ -381,6 +401,157 @@ class _FakeMT5:
 
     def shutdown(self):
         self.calls.append("shutdown")
+
+
+LIMIT_SIGNAL = {"entry_type": "limit", "entry_price": 2020.0, "stop_price": 2000.0, "take_profit_distance": 40.0, "entry_expiry_bars": 16.0}
+INTRADAY_PARAMS = {**PARAMS, "profile": "intraday", "intraday": load_params("smc_fvg")["intraday"]}
+
+
+class LimitEntryTest(BotTestCase):
+    def ctx_for(self, module, params=PARAMS):
+        ctx = self.ctx(module)
+        ctx.params = params
+        return ctx
+
+    def place(self, **extra):
+        signal = {**LIMIT_SIGNAL, **extra}
+        events = bot.run_step(self.ctx(stub_strategy(enter_long=True, extra=signal)), NOW)
+        return events
+
+    def state(self):
+        return json.loads(self.paths.bot_state.read_text())
+
+    def test_limit_signal_places_pending_order_not_market(self):
+        events = self.place()
+        self.assertIn("limit_order_sent", self.names(events))
+        self.assertEqual(self.broker.orders, [])
+        order = self.broker.limits[0]
+        self.assertEqual((order["level"], order["stop_price"], order["tp_price"]), (2020.0, 2000.0, 2060.0))
+        self.assertEqual(order["lots"], 0.02)
+        self.assertIsNotNone(self.state()["pending_order"])
+        self.assertIsNone(self.state()["open_trade"])
+        self.assertEqual(load_state(self.paths.risk_state, RISK).open_positions, 0)  # 約定するまで建玉に数えない
+
+    def test_expiry_counts_from_bar_close(self):
+        self.place()
+        bar_close = pd.Timestamp(NOW - timedelta(hours=4, minutes=10)) + pd.Timedelta(hours=PARAMS["timeframe_hours"][PARAMS["timeframes"]["signal"]])
+        expected = bar_close + pd.Timedelta(hours=PARAMS["timeframe_hours"][PARAMS["timeframes"]["signal"]] * 16)
+        self.assertEqual(pd.Timestamp(self.broker.limits[0]["expiry"]), expected)
+
+    def test_limit_already_through_market_is_not_placed(self):
+        events = self.place(entry_price=2040.0, stop_price=2020.0)  # ask 2035 < 2040: 買い指値が市場より上
+        self.assertIn("blocked_limit_not_below_market", self.names(events))
+        self.assertEqual(self.broker.limits, [])
+
+    def test_stop_on_wrong_side_is_blocked(self):
+        events = self.place(stop_price=2030.0)
+        self.assertIn("blocked_stop_wrong_side", self.names(events))
+        self.assertEqual(self.broker.limits, [])
+
+    def test_unsupported_columns_block_entry(self):
+        for extra in ({"entry_type": "stop", "entry_price": 2040.0, "entry_expiry_bars": 4.0}, {"max_hold_bars": 5.0}):
+            self.paths.bot_state.unlink(missing_ok=True)
+            events = bot.run_step(self.ctx(stub_strategy(enter_long=True, extra=extra)), NOW)
+            self.assertIn("blocked_unsupported_signal", self.names(events))
+        self.assertEqual(self.broker.orders + self.broker.limits, [])
+
+    def test_dry_run_limit_sends_nothing(self):
+        ctx = self.ctx(stub_strategy(enter_long=True, extra=LIMIT_SIGNAL), send_orders=False)
+        events = bot.run_step(ctx, NOW)
+        self.assertIn("dry_run_would_order", self.names(events))
+        self.assertEqual(self.broker.limits, [])
+
+    def test_fill_registers_open_trade_and_risk(self):
+        self.place()
+        order_id = self.broker.pending[0].id
+        self.broker.pending = []
+        self.broker.positions = [Position(order_id, "XAUUSD", 1, 0.02, 2020.0, 2000.0, pd.Timestamp(NOW))]
+        events = bot.run_step(self.ctx(stub_strategy()), NOW + timedelta(minutes=1))
+        self.assertIn("limit_filled", self.names(events))
+        self.assertEqual(self.state()["open_trade"]["position_id"], order_id)
+        self.assertIsNone(self.state()["pending_order"])
+        self.assertEqual(load_state(self.paths.risk_state, RISK).open_positions, 1)
+
+    def test_fill_and_stop_between_polls_is_still_journaled(self):
+        self.place()
+        self.broker.pending = []
+        self.broker.summary = DealSummary(
+            entry_time=pd.Timestamp(NOW), exit_time=pd.Timestamp(NOW + timedelta(minutes=30)),
+            entry_price=2020.0, exit_price=2000.0, profit=-40.0, swap=0.0, commission=0.0, exit_reason="stop",
+        )
+        events = bot.run_step(self.ctx(stub_strategy()), NOW + timedelta(minutes=1))
+        self.assertEqual([n for n in self.names(events) if n in ("limit_filled", "trade_closed")], ["limit_filled", "trade_closed"])
+        self.assertEqual(load_trades(self.paths.trades_csv, "UTC")["exit_reason"].iloc[0], "stop")
+
+    def test_expired_order_is_dropped_without_risk(self):
+        self.place()
+        self.broker.pending = []
+        events = bot.run_step(self.ctx(stub_strategy()), NOW + timedelta(minutes=1))
+        self.assertIn("pending_gone", self.names(events))
+        self.assertIsNone(self.state()["pending_order"])
+        self.assertEqual(load_state(self.paths.risk_state, RISK).open_positions, 0)
+
+    def test_still_pending_order_is_kept(self):
+        self.place()
+        events = bot.run_step(self.ctx(stub_strategy()), NOW + timedelta(minutes=1))
+        self.assertNotIn("pending_gone", self.names(events))
+        self.assertIsNotNone(self.state()["pending_order"])
+
+    def test_new_signal_replaces_pending_order(self):
+        self.place()
+        first = self.broker.pending[0].id
+        self.broker.set_time(NOW + timedelta(hours=4))
+        later = NOW + timedelta(hours=4)
+        bot.run_step(self.ctx(stub_strategy(enter_long=True, extra={**LIMIT_SIGNAL, "entry_price": 2025.0})), later)
+        self.assertEqual(self.broker.cancelled, [first])
+        self.assertEqual(len(self.broker.limits), 2)
+
+    def test_market_entry_now_carries_take_profit(self):
+        bot.run_step(self.ctx(stub_strategy(enter_long=True, extra={"take_profit_distance": 40.0})), NOW)
+        self.assertAlmostEqual(self.broker.orders[0]["tp_price"], 2035.0 + 40.0)
+
+
+class SessionRulesTest(BotTestCase):
+    def run_at(self, now, params=INTRADAY_PARAMS):
+        self.broker.set_time(now)
+        ctx = self.ctx(stub_strategy())
+        ctx.params = params
+        return bot.run_step(ctx, now)
+
+    def test_open_position_is_closed_at_flat_time(self):
+        self.broker.positions = [Position(9, "XAUUSD", 1, 0.02, 2000.0, 1980.0, pd.Timestamp(NOW))]
+        events = self.run_at(NOW.replace(hour=20, minute=46))
+        self.assertIn("flat_close_sent", self.names(events))
+        self.assertEqual(self.broker.closes, [9])
+
+    def test_position_is_kept_before_flat_time(self):
+        self.broker.positions = [Position(9, "XAUUSD", 1, 0.02, 2000.0, 1980.0, pd.Timestamp(NOW))]
+        self.run_at(NOW.replace(hour=20, minute=30))
+        self.assertEqual(self.broker.closes, [])
+
+    def test_flat_time_cancels_pending_order(self):
+        bot.run_step(self.ctx(stub_strategy(enter_long=True, extra=LIMIT_SIGNAL)), NOW)
+        order_id = self.broker.pending[0].id
+        self.run_at(NOW.replace(hour=20, minute=46))
+        self.assertEqual(self.broker.cancelled, [order_id])
+
+    def test_news_blackout_cancels_pending_order(self):
+        bot.run_step(self.ctx(stub_strategy(enter_long=True, extra=LIMIT_SIGNAL)), NOW)
+        later = NOW + timedelta(minutes=10)
+        self.write_events([{"name": "CPI", "impact": "high", "time_utc": (later + timedelta(minutes=20)).isoformat()}])
+        self.run_at(later)
+        self.assertEqual(len(self.broker.cancelled), 1)
+
+    def test_news_soon_closes_open_position(self):
+        self.broker.positions = [Position(9, "XAUUSD", 1, 0.02, 2000.0, 1980.0, pd.Timestamp(NOW))]
+        self.write_events([{"name": "CPI", "impact": "high", "time_utc": (NOW + timedelta(minutes=10)).isoformat()}])
+        self.run_at(NOW)
+        self.assertEqual(self.broker.closes, [9])
+
+    def test_swing_profile_has_no_flat_rule(self):
+        self.broker.positions = [Position(9, "XAUUSD", 1, 0.02, 2000.0, 1980.0, pd.Timestamp(NOW))]
+        self.run_at(NOW.replace(hour=22), params=PARAMS)
+        self.assertEqual(self.broker.closes, [])
 
 
 class ReconnectTests(unittest.TestCase):
