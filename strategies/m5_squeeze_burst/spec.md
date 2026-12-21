@@ -6,8 +6,8 @@ Status: **SPEC ONLY, not yet run** (written 2026-12-21). Definitions are Claude'
 After a few quiet M5 bars (compression), a bar with a large body that closes near its extreme signals the start of an expansion that continues for a short time. Momentum continuation over ~30 minutes, different from `orb_gold` (fixed opening range) and `donchian_trend` (D1).
 
 ## Definitions (closed M5 bars)
-- **Squeeze**: the mean true range of the last `squeeze_bars` (6) bars before the signal bar <= `squeeze_atr` (0.7) x ATR(`atr_period` 48) (the 4-hour baseline).
-- **Burst bar**: body >= `burst_body_atr` (1.2) x ATR(48), close within the top (long) or bottom (short) 25% of the bar's range, and close beyond the squeeze bars' high (long) or low (short).
+- **Squeeze**: the mean true range of the last `squeeze_bars` (6) bars before the signal bar <= `squeeze_atr` (0.7) x ATR(`atr_period` 48) (the 4-hour baseline) as of the bar *before* the signal bar, so the burst does not inflate its own baseline.
+- **Burst bar**: body >= `burst_body_atr` (1.2) x ATR(48), close within the top (long) or bottom (short) 25% of the bar's range (`close_extreme` 0.75), and close beyond the squeeze bars' high (long) or low (short).
 - **Session**: signal bar closes 07:30-19:00 UTC; flat at 20:45; news rules from `[intraday]`.
 
 ## Rules (decision at the close of the burst bar)
@@ -15,7 +15,7 @@ After a few quiet M5 bars (compression), a bar with a large body that closes nea
 - **Stop**: the burst bar's far extreme (long: low; short: high) minus/plus 0.1 x ATR(48); skipped if the stop is wider than `max_stop_atr` (2.0) x ATR(48).
 - **Target**: `rr` (1.2) x risk.
 - **Time stop**: close at the open of bar `max_hold_bars` (6) after entry.
-- One position at a time; `cooldown_bars` (6) after an exit.
+- One position at a time (engine); no new signal within `cooldown_bars` (6) bars of the previous signal.
 
 ## Parameters (`params.toml`)
 `squeeze_bars` 6, `squeeze_atr` 0.7, `burst_body_atr` 1.2, `atr_period` 48, `rr` 1.2, `max_stop_atr` 2.0, `max_hold_bars` 6, `cooldown_bars` 6. Conventional values; not optimized.
@@ -27,6 +27,9 @@ After a few quiet M5 bars (compression), a bar with a large body that closes nea
 
 ## What would falsify it
 The criteria below, or random entries with the same stops, targets and hold doing as well.
+
+## Revision log (before any run)
+- 2026-12-21 (code written, not run): ATR(48) is lagged one bar (baseline excludes the burst bar); cooldown counted from the previous signal; the stop buffer is `stop_buffer_atr` 0.1; added parameters `close_extreme` 0.75 and `stop_buffer_atr` 0.1 to the list. Funnel counts (squeezed / burst / accepted) are reported with the result.
 
 ## Pre-registered criteria (fixed before any run)
 Standard criteria of `config/backtest.toml [criteria]` (>= 30 trades, PF >= 1.2, drawdown within `risk.toml`, >= 60% profitable slices, >= 60% positive parameter neighbours, random-baseline p <= 0.05, cost x2 PF >= 1.0, news blackout applied). Plus: BUY and SELL must each be net positive (side check), and average cost must be below half of gross R per trade. No relaxation, no rescue variant (long-only, session-half, etc.). Holdout stays unopened until the in-sample criteria pass. Executability is counted and reported (stop >= 5 x spread; max stop for the minimum lot at the account size).

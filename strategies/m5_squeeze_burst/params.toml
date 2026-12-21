@@ -1,0 +1,18 @@
+# m5_squeeze_burst: M5 volatility squeeze breakout scalp. Definitions and pre-registered criteria: spec.md
+squeeze_bars = 6
+squeeze_atr = 0.7
+burst_body_atr = 1.2
+close_extreme = 0.75
+atr_period = 48
+stop_buffer_atr = 0.1
+max_stop_atr = 2.0
+rr = 1.2
+max_hold_bars = 6
+cooldown_bars = 6
+profile = "intraday"
+# Signal bar must close between this time and [intraday].last_entry_utc (UTC).
+entry_start_utc = "07:30"
+
+[timeframes]
+direction = "M15"
+signal = "M5"

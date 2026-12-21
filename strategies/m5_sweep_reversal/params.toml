@@ -1,0 +1,18 @@
+# m5_sweep_reversal: Asian-range liquidity sweep reversal at the London open. Definitions and pre-registered criteria: spec.md
+min_range_atr = 1.5
+sweep_min_atr = 0.1
+reclaim_bars = 3
+atr_period = 48
+stop_buffer_atr = 0.1
+max_stop_atr = 2.5
+rr = 1.5
+max_hold_bars = 8
+sweep_start_utc = "07:00"
+sweep_end_utc = "10:00"
+profile = "intraday"
+# Signal bar must close between this time and [intraday].last_entry_utc (UTC).
+entry_start_utc = "07:30"
+
+[timeframes]
+direction = "M15"
+signal = "M5"

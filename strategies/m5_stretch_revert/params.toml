@@ -1,0 +1,18 @@
+# m5_stretch_revert: M5 stretch-and-revert scalp. Definitions and pre-registered criteria: spec.md
+stretch_atr = 2.0
+rsi_period = 5
+rsi_low = 15
+rsi_high = 85
+atr_period = 14
+stop_atr = 1.2
+max_rr = 1.5
+min_rr = 0.8
+max_hold_bars = 6
+cooldown_bars = 6
+profile = "intraday"
+# Signal bar must close between this time and [intraday].last_entry_utc (UTC).
+entry_start_utc = "07:30"
+
+[timeframes]
+direction = "M15"
+signal = "M5"

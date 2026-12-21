@@ -18,7 +18,7 @@ Price often runs through the high or low of the Asian session at the London open
 - **Time stop**: close at the open of bar `max_hold_bars` (8) after entry; flat at 20:45; news rules from `[intraday]`.
 
 ## Parameters (`params.toml`)
-`min_range_atr` 1.5, `sweep_min_atr` 0.1, `reclaim_bars` 3, `atr_period` 48, `rr` 1.5, `max_stop_atr` 2.5, `max_hold_bars` 8. Conventional values; not optimized.
+`min_range_atr` 1.5, `sweep_min_atr` 0.1, `reclaim_bars` 3, `atr_period` 48, `stop_buffer_atr` 0.1, `rr` 1.5, `max_stop_atr` 2.5, `max_hold_bars` 8, `sweep_start_utc` 07:00, `sweep_end_utc` 10:00. Conventional values; not optimized.
 
 ## Expected failure modes
 - At most one trade per day, so about 250 trades per year: the 200-trade reading threshold takes close to a year of history (the sample may stay inconclusive; say so rather than loosen the rule).
@@ -27,6 +27,9 @@ Price often runs through the high or low of the Asian session at the London open
 
 ## What would falsify it
 The criteria below, or random entries (same time window, stops, targets, hold) doing as well.
+
+## Revision log (before any run)
+- 2026-12-21 (code written, not run): ATR(48) is read at the last Asian bar and held fixed for the day (all thresholds that day use it). A sweep that is not reclaimed within `reclaim_bars` is dead for that side for the day. If the first signal of the day fails the stop-width or target check, the day is skipped (no second try). Funnel counts are reported with the result.
 
 ## Pre-registered criteria (fixed before any run)
 Standard criteria of `config/backtest.toml [criteria]` (>= 30 trades, PF >= 1.2, drawdown within `risk.toml`, >= 60% profitable slices, >= 60% positive parameter neighbours, random-baseline p <= 0.05, cost x2 PF >= 1.0, news blackout applied). Plus: BUY and SELL must each be net positive (side check), and average cost must be below half of gross R per trade. No relaxation, no rescue variant (long-only, session-half, etc.). Holdout stays unopened until the in-sample criteria pass. Executability is counted and reported (stop >= 5 x spread; max stop for the minimum lot at the account size).

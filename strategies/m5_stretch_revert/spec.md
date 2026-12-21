@@ -17,7 +17,7 @@ Within a London/New York session, a sharp M5 move away from the intraday VWAP th
 - **Stop**: `stop_atr` (1.2) x ATR(14) beyond entry.
 - **Target**: VWAP at decision time, capped at `max_rr` (1.5) x risk; skipped if reward < `min_rr` (0.8) x risk.
 - **Time stop**: close at the open of bar `max_hold_bars` (6) after entry (30 minutes).
-- One position at a time; no re-entry for `cooldown_bars` (6) after an exit.
+- One position at a time (the engine ignores entries while in a trade); no new signal within `cooldown_bars` (6) bars of the previous signal.
 
 ## Parameters (`params.toml`)
 `stretch_atr` 2.0, `rsi_period` 5, `rsi_low` 15, `rsi_high` 85, `stop_atr` 1.2, `max_rr` 1.5, `min_rr` 0.8, `max_hold_bars` 6, `cooldown_bars` 6, `atr_period` 14. Conventional values; not optimized.
@@ -29,6 +29,9 @@ Within a London/New York session, a sharp M5 move away from the intraday VWAP th
 
 ## What would falsify it
 The criteria below, or random entries with the same stops, targets and 30-minute hold doing as well.
+
+## Revision log (before any run)
+- 2026-12-21 (code written, not run): cooldown is counted from the previous *signal*, not the exit, because a pure strategy function cannot know when a trade ended. The time stop is a new optional signal column `max_hold_bars` handled by the engine and the random baseline.
 
 ## Pre-registered criteria (fixed before any run)
 Standard criteria of `config/backtest.toml [criteria]` (>= 30 trades, PF >= 1.2, drawdown within `risk.toml`, >= 60% profitable slices, >= 60% positive parameter neighbours, random-baseline p <= 0.05, cost x2 PF >= 1.0, news blackout applied). Plus: BUY and SELL must each be net positive (side check), and average cost must be below half of gross R per trade. No relaxation, no rescue variant (long-only, session-half, etc.). Holdout stays unopened until the in-sample criteria pass. Executability is counted and reported (stop >= 5 x spread; max stop for the minimum lot at the account size).

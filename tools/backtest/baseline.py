@@ -16,6 +16,7 @@ DEFAULT_PERCENTILES = (5, 95)
 def build_random_signals(
     n_bars: int, times: pd.Series, eligible: np.ndarray, n_trades: int, long_share: float,
     stops: np.ndarray, holds: np.ndarray | None, tp_multiple: float | None, rng: np.random.Generator,
+    max_hold_bars: float | None = None,
 ) -> pd.DataFrame:
     """eligible（bar 番号）から n_trades 個をランダムに選び、同じ構造のシグナルを作る。"""
     idx = np.sort(rng.choice(eligible, size=n_trades, replace=False))
@@ -39,6 +40,8 @@ def build_random_signals(
         "time": times, "enter_long": enter_long, "enter_short": enter_short,
         "exit_long": exit_long, "exit_short": exit_short, "stop_distance": stop_distance, "entry_reason": reasons,
         "take_profit_distance": stop_distance * tp_multiple if tp_multiple is not None else np.nan,
+        # 戦略に時間決済があるなら、ランダム側にも同じ保有上限を付ける（そうでないと保有が長くなり比較が不公平）
+        "max_hold_bars": np.where(np.isfinite(stop_distance), max_hold_bars, np.nan) if max_hold_bars is not None else np.nan,
     })
 
 
@@ -72,10 +75,15 @@ def random_baseline(
         ratio = (entries["take_profit_distance"] / entries["stop_distance"]).dropna()
         tp_multiple = float(ratio.median()) if len(ratio) else None
 
+    max_hold_bars = None
+    if "max_hold_bars" in signals.columns:
+        entries = signals[signals["enter_long"] | signals["enter_short"]]["max_hold_bars"].dropna()
+        max_hold_bars = float(entries.median()) if len(entries) else None
+
     rng = np.random.default_rng(seed)
     expectancy, total, factor, counts = [], [], [], []
     for _ in range(runs):
-        sig = build_random_signals(len(window), window["time"], eligible, n, long_share, stops, holds, tp_multiple, rng)
+        sig = build_random_signals(len(window), window["time"], eligible, n, long_share, stops, holds, tp_multiple, rng, max_hold_bars)
         trades = run_backtest(
             window, sig, costs, sim.blocked[lo:hi],
             flat=None if sim.flat is None else sim.flat[lo:hi], max_stop_distance=sim.max_stop,

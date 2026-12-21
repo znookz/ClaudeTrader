@@ -11,13 +11,14 @@ generate_signals(d1, h4, params) -> signals
 - entry_price: stop / limit の発注価格
 - entry_expiry_bars: stop / limit の有効本数（判断 bar の次の bar から数える。既定 1）
 - take_profit_distance: 計画エントリーからの利確距離（価格単位）
-- stop_price: 損切りの絶対価格（なければ約定価格 ∓ stop_distance）"""
+- stop_price: 損切りの絶対価格（なければ約定価格 ∓ stop_distance）
+- max_hold_bars: 約定した bar の始値から数えてこの本数後の bar の始値で時間決済する（スキャルプ用。NaN = なし）"""
 import numpy as np
 import pandas as pd
 
 SIGNAL_COLUMNS = ["time", "enter_long", "enter_short", "exit_long", "exit_short", "stop_distance", "entry_reason"]
 BOOL_COLUMNS = ["enter_long", "enter_short", "exit_long", "exit_short"]
-OPTIONAL_COLUMNS = ["entry_type", "entry_price", "entry_expiry_bars", "take_profit_distance", "stop_price"]
+OPTIONAL_COLUMNS = ["entry_type", "entry_price", "entry_expiry_bars", "take_profit_distance", "stop_price", "max_hold_bars"]
 ENTRY_MARKET, ENTRY_STOP, ENTRY_LIMIT = "market", "stop", "limit"
 ENTRY_TYPES = (ENTRY_MARKET, ENTRY_STOP, ENTRY_LIMIT)
 PENDING_TYPES = (ENTRY_STOP, ENTRY_LIMIT)
@@ -67,6 +68,10 @@ def _validate_optional(signals: pd.DataFrame, entries: pd.Series) -> list[str]:
         tp = rows["take_profit_distance"].dropna()
         if (tp <= 0).any():
             errors.append("take_profit_distance が 0 以下")
+    if "max_hold_bars" in signals.columns:
+        hold = rows["max_hold_bars"].dropna()
+        if (hold < 1).any():
+            errors.append("max_hold_bars が 1 未満")
     if "stop_price" in signals.columns:
         sp = rows["stop_price"]
         if sp.notna().any() and not np.isfinite(sp.dropna()).all():

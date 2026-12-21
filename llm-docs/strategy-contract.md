@@ -30,6 +30,7 @@ generate_signals(d1: DataFrame, h4: DataFrame, params: dict) -> DataFrame
 | entry_expiry_bars | how many bars after the decision bar the pending order stays valid (required for `stop` / `limit`) |
 | take_profit_distance | target distance from the planned entry (price units, > 0) |
 | stop_price | absolute stop price; otherwise stop = fill -/+ `stop_distance`. `stop_distance` is still required: it is the planned risk used for sizing and the executability check |
+| max_hold_bars | time stop: close at the open of the bar this many bars after the fill bar (NaN = none; must be >= 1). Backtest engine and random baseline support it (exit reason `time`). **The bot does not yet** (must be added before a scalp strategy goes to a demo account) |
 
 Timeframes: a strategy may declare `[timeframes] direction / signal` in its `params.toml` (day trading: H1 / M15); `profile = "intraday"` injects `config/backtest.toml [intraday]` (session, flat time, news rules) into `params["intraday"]`. The argument names `d1` / `h4` then hold the direction / signal timeframe frames.
 

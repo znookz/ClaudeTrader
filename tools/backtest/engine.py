@@ -7,6 +7,7 @@
   limit で入った bar 自身では利確判定しない（先に上がってから戻ったのか順序が分からないため）
 - 損益は R（実際の初期リスク = |約定価格 - stop 価格| に対する倍率）で返す。ポジションサイズに依存しない
 - flat[i] が True の bar は、始値で全決済し保留注文も取り消す（日中の強制決済・指標前の撤退）
+- max_hold_bars 列があれば、約定 bar から数えてその本数後の bar の始値で時間決済する（reason = "time"）
 - max_stop_distance を超える stop_distance のシグナルは見送る（最小ロットでも許容リスクを超えるため）。
   min_stop_distance を下回るものも見送る（risk-manager の『stop は spread の N 倍以上』と同じ。件数は trades.attrs）"""
 import numpy as np
@@ -18,6 +19,7 @@ REASON_STOP = "stop"
 REASON_TARGET = "target"
 REASON_SIGNAL = "signal"
 REASON_FLAT = "flat"
+REASON_TIME = "time"
 REASON_END = "end_of_data"
 LONG, SHORT = 1, -1
 MARKET, STOP, LIMIT = "market", "stop", "limit"
@@ -70,6 +72,7 @@ def run_backtest(
     expiry = _column(signals, "entry_expiry_bars", 1, float)
     tp_dist = _column(signals, "take_profit_distance", np.nan, float)
     stop_abs = _column(signals, "stop_price", np.nan, float)
+    max_hold = _column(signals, "max_hold_bars", np.nan, float)
 
     trades: list[dict] = []
     pos: dict | None = None
@@ -142,6 +145,8 @@ def run_backtest(
         if pos is not None and pending_exit:
             market_close(i, REASON_SIGNAL)
         pending_exit = False
+        if pos is not None and pos["max_hold"] is not None and i - pos["entry_index"] >= pos["max_hold"]:
+            market_close(i, REASON_TIME)
 
         # 2) 保留注文の約定判定（blackout 中は取り消し）
         entered_by_limit = False
@@ -162,7 +167,7 @@ def run_backtest(
                         pos = {
                             "side": side, "entry_fill": fill_price, "entry_ref": ref, "risk": risk,
                             "stop_price": stop_price, "entry_time": times[i], "entry_index": i,
-                            "entry_reason": p["reason"], "tp_ok_from": i + 1 if p["type"] == LIMIT else i,
+                            "entry_reason": p["reason"], "max_hold": p["max_hold"] if np.isfinite(p["max_hold"]) else None, "tp_ok_from": i + 1 if p["type"] == LIMIT else i,
                             "tp_price": base + side * p["tp_distance"] if np.isfinite(p["tp_distance"]) else None,
                         }
                         entered_by_limit = p["type"] == LIMIT
@@ -201,7 +206,7 @@ def run_backtest(
                     kind = entry_type[i]
                     pending = {
                         "side": side, "type": kind, "level": entry_level[i], "stop_distance": stop_dist[i],
-                        "stop_price": stop_abs[i], "tp_distance": tp_dist[i], "reason": reasons[i],
+                        "stop_price": stop_abs[i], "tp_distance": tp_dist[i], "reason": reasons[i], "max_hold": max_hold[i],
                         "last_bar": i + (int(expiry[i]) if kind != MARKET else 1),
                     }
         elif (pos["side"] == LONG and exit_long[i]) or (pos["side"] == SHORT and exit_short[i]):
