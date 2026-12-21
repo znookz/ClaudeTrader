@@ -173,5 +173,13 @@ class ContractAndLookaheadTest(unittest.TestCase):
             self.assertIn("session_start_utc", params["intraday"])
 
 
+class AllDayVariantTest(unittest.TestCase):
+    def test_only_session_start_differs_from_smc_fvg(self):
+        base, variant = load_params("smc_fvg"), load_params("smc_fvg_allday")
+        self.assertEqual(variant["intraday"]["session_start_utc"], "00:00")
+        variant["intraday"]["session_start_utc"] = base["intraday"]["session_start_utc"]
+        self.assertEqual(base, variant)
+
+
 if __name__ == "__main__":
     unittest.main()
