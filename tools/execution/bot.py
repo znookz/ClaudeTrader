@@ -239,6 +239,20 @@ def build_context(strategy: str, symbol: str, send_orders: bool) -> tuple[Contex
     return ctx, mt5
 
 
+def reconnect_if_lost(mt5, event_log) -> bool:
+    """MT5 ターミナル再起動などで接続が切れていたら再接続する（mt5 モジュールは同一なので broker はそのまま使える）。"""
+    if mt5.account_info() is not None:
+        return False
+    try:
+        mt5.shutdown()
+        connect()
+        log_event(event_log, "mt5_reconnected")
+        return True
+    except Exception as e:
+        log_event(event_log, "mt5_reconnect_failed", error=f"{type(e).__name__}: {e}")
+        return False
+
+
 def main(argv: list[str]) -> int:
     use_utf8_output()
     exec_run = load_execution_config()["run"]
@@ -274,6 +288,7 @@ def main(argv: list[str]) -> int:
             except Exception as e:  # 1 回の失敗で止めない。ログに残して次の poll で再試行
                 log_event(ctx.paths.event_log, "step_error", error=f"{type(e).__name__}: {e}")
                 print(f"[ERROR] {type(e).__name__}: {e}")
+                reconnect_if_lost(mt5, ctx.paths.event_log)
             if args.once:
                 break
             time.sleep(ctx.exec_cfg["run"]["poll_seconds"])

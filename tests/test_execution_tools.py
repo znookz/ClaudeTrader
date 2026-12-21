@@ -372,5 +372,47 @@ class JournalTest(unittest.TestCase):
             self.assertEqual([json.loads(l)["event"] for l in lines], ["x", "y"])
 
 
+class _FakeMT5:
+    def __init__(self, account):
+        self.account, self.calls = account, []
+
+    def account_info(self):
+        return self.account
+
+    def shutdown(self):
+        self.calls.append("shutdown")
+
+
+class ReconnectTests(unittest.TestCase):
+    def setUp(self):
+        self.log = Path(tempfile.mkdtemp()) / "log.jsonl"
+
+    def test_skipped_when_connected(self):
+        mt5 = _FakeMT5(account=object())
+        self.assertFalse(bot.reconnect_if_lost(mt5, self.log))
+        self.assertEqual(mt5.calls, [])
+
+    def test_reconnects_when_account_info_is_none(self):
+        mt5 = _FakeMT5(account=None)
+        orig, bot.connect = bot.connect, lambda: "ok"
+        try:
+            self.assertTrue(bot.reconnect_if_lost(mt5, self.log))
+        finally:
+            bot.connect = orig
+        self.assertEqual(mt5.calls, ["shutdown"])
+        self.assertIn("mt5_reconnected", self.log.read_text(encoding="utf-8"))
+
+    def test_failure_is_logged_not_raised(self):
+        def boom():
+            raise RuntimeError("down")
+        orig, bot.connect = bot.connect, boom
+        try:
+            self.assertFalse(bot.reconnect_if_lost(_FakeMT5(account=None), self.log))
+        finally:
+            bot.connect = orig
+        self.assertIn("mt5_reconnect_failed", self.log.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
+
