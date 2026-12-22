@@ -35,12 +35,19 @@ def to_ticks(price: float, tick_size: float) -> int:
     return round(price / tick_size)
 
 
-def load(path: Path = DEFAULT_CONFIG, variant: str = "") -> dict:
-    """variant = ชื่อตารางใน handbook_variants.toml ที่ทับค่าของ config หลัก (ใช้กับ backtest เท่านั้น)"""
+def load(path: Path = DEFAULT_CONFIG, variant: str = "", live: bool = False) -> dict:
+    """variant = ชื่อตารางใน handbook_variants.toml ที่ทับค่าของ config หลัก · live = ใช้ [run].live_variant และตาราง live ของมัน"""
     cfg = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    if live:
+        variant = cfg["run"]["live_variant"]
     if variant:
-        for section, values in tomllib.loads(VARIANTS.read_text(encoding="utf-8"))[variant].items():
-            cfg[section].update(values)
+        table = tomllib.loads(VARIANTS.read_text(encoding="utf-8"))[variant]
+        only_live = table.pop("live", None)
+        if live and only_live is None:
+            raise ValueError(f"{variant} ไม่มีตาราง live ใน handbook_variants.toml → รันสดไม่ได้")
+        for part in (table, only_live if live else {}):
+            for section, values in part.items():
+                cfg[section].update(values)
     if cfg["run"]["mode"] not in MODES:
         raise ValueError(f"mode ต้องเป็นหนึ่งใน {MODES} (ไม่มีโหมด live)")
     if cfg["p5"]["mode"] not in ("close", "hold"):

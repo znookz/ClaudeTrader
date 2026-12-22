@@ -1,6 +1,8 @@
 import random
+import tempfile
 import unittest
 from decimal import Decimal
+from pathlib import Path
 
 from handbook_bot import config
 from handbook_bot.engine import FAIL_G4, M15, Engine, Outcome
@@ -35,6 +37,27 @@ class TestTpRr(unittest.TestCase):
         r = config.rules_from(config.load(), 0.001)
         self.assertEqual((r.tp_rr, r.enabled_setups), (None, (1, 2, 3, 4, 5)))
         self.assertEqual(config.rules_from(config.load(variant="fvg_daily"), 0.001).enabled_setups, (6,))
+
+    def test_live_overrides_never_reach_backtest(self):
+        bt, live, book = config.load(variant="multi"), config.load(live=True), config.load()
+        self.assertEqual(live["run"]["live_variant"], "multi")
+        self.assertEqual(bt["rules"], live["rules"])
+        self.assertEqual((bt["risk"], bt["files"], bt["run"]), (book["risk"], book["files"], book["run"]))
+        self.assertEqual((live["risk"]["risk_pct"], live["run"]["mode"]), (0.25, "demo"))
+        self.assertNotIn(live["run"]["magic"], (book["run"]["magic"], 20260101, 20260102))
+        self.assertNotEqual(live["files"]["runtime_dir"], book["files"]["runtime_dir"])
+        base = config.ROOT / book["files"]["runtime_dir"] / book["files"]["stop_file"]
+        self.assertEqual((config.ROOT / live["files"]["runtime_dir"] / live["files"]["stop_file"]).resolve(), base.resolve())
+
+    def test_variant_without_live_table_is_refused(self):
+        text = config.DEFAULT_CONFIG.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "c.toml"
+            p.write_text(text.replace('live_variant = "multi"', 'live_variant = "fvg_daily"'), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                config.load(p, live=True)
+            p.write_text(text.replace('live_variant = "multi"', 'live_variant = ""'), encoding="utf-8")
+            self.assertEqual(config.load(p, live=True)["rules"], config.load()["rules"])
 
 
 class TestGapSetup(unittest.TestCase):

@@ -4,6 +4,9 @@
 [run]
 # backtest | dry_run | demo   (live ไม่มีในโปรแกรมนี้)
 mode = "demo"
+# กลยุทธ์ที่บอทสดใช้ = ชื่อใน handbook_variants.toml ที่มีตาราง live · "" = กฎตำราล้วน (backtest ไม่อ่านค่านี้)
+# ผู้ใช้เลือก 2026-12-22: หลายท่าสลับตามสภาพกราฟ ความเสี่ยง 0.25% ต่อไม้
+live_variant = "multi"
 symbol = "XAUUSDm"
 # magic/comment ของบอทนี้ ต้องไม่ซ้ำกับบอทตัวเดิม (20260101, 20260102)
 magic = 20261212

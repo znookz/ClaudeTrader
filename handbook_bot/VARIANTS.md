@@ -2,7 +2,7 @@ trigger: judging or re-running the handbook_bot variants (trials 27-29)
 
 # Variants of handbook_bot
 
-Status: **both NOT SUPPORTED (2026-12-22).** Pre-registered in commit `9ddf5ce`, before any profit or loss of these variants was seen; results at the end. User request: change the target rule into a new strategy, and trade every day by looking for gaps in the chart. Definitions in `config/handbook_variants.toml`; backtest only, the running demo bot still uses the book rules.
+Status: **both NOT SUPPORTED (2026-12-22).** Pre-registered in commit `9ddf5ce`, before any profit or loss of these variants was seen; results at the end. User request: change the target rule into a new strategy, and trade every day by looking for gaps in the chart. Definitions in `config/handbook_variants.toml`; backtest only. The demo bot runs `multi` since 2026-12-22 (last section).
 
 ## Trial 27 - `tp15`
 Entries and stops of the book (setups 1-5) unchanged. Target = entry + 1.5 x (entry - stop), from the bid/ask at order time. The book's setup target, the "target must be a confirmed swing" rule and the H1 obstacle rule (G3) are not used. 1.5 is the book's own minimum RR, not a tuned value. The retest cancel "price reached the target before the rejection bar" keeps the book's level + range height.
@@ -71,3 +71,11 @@ Pre-registered in commit `b3ced0c`. Mean <= 0, so the random baseline was not ru
 
 - Near break-even, not a clear negative like `fvg_daily`; before cost it cannot be told from zero either.
 - Descriptive only: buys +28.4R, sells -38.7R; entries 00:00-04:00 UTC +55R. Both were seen after the run; using either is a new trial that needs unseen data.
+
+---
+
+# `multi` - demo bot since 2026-12-22 (no backtest, no trial number)
+
+User decision: one bot, setups 1-7 together, each order uses the setup whose pattern the chart shows at that bar; no setup is dropped because of its single-setup result, and no further backtest. Setup 6 uses `gap_direction = "h4h1"` (trial 28 used `any`) so that it follows the trend and does not crowd out the others. Target 1.5R, risk 0.25%, own magic (20261213), comment `HBM:S<setup>`, own runtime folder.
+
+There is no evidence of an edge: the setups failed alone and the combination is untested. Compare setups from the demo journal only with at least 30 orders per setup.

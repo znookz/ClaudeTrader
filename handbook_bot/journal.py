@@ -58,4 +58,4 @@ def weekly(folder: Path) -> str:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    print(weekly(ROOT / load()["files"]["runtime_dir"]))
+    print(weekly(ROOT / load(live=True)["files"]["runtime_dir"]))

@@ -15,6 +15,7 @@ from handbook_bot.risk import DAY
 
 from .fake_mt5 import TF, FakeMT5
 
+MULTI = config.load(variant="multi")["rules"]
 START = 1_700_006_400 // DAY * DAY
 
 
@@ -114,6 +115,9 @@ class TestDryRun(Base):
 
     def test_live_equals_backtest_m5(self):
         self.check_parity(300, (30,), m5_mode=True)
+
+    def test_live_equals_backtest_multi(self):
+        self.check_parity(900, (30,), **MULTI)
 
     def test_dry_run_never_loads_order_module(self):
         sys.modules.pop("handbook_bot.mt5_orders", None)
@@ -308,6 +312,23 @@ class TestDemo(Base):
         self.assertIsNone(r.state.d["halt"])
         rows = (self.folder / "journal.csv").read_text(encoding="utf-8-sig").splitlines()
         self.assertEqual(len(rows) - 1, len(opens) - len(fake.pos))
+
+    def test_multi_sends_labelled_orders_from_several_setups(self):
+        cfg, live = self.cfg("demo", **MULTI), config.load(live=True)
+        cfg["run"].update(magic=live["run"]["magic"], comment_prefix=live["run"]["comment_prefix"])
+        cfg["risk"] = live["risk"]
+        fake = FakeMT5(synth(), START + 25 * DAY + 1, allow_send=True)
+        r = self.runner(cfg, fake)
+        r.orders.sleep = lambda s: None
+        self.play(r, fake, START + 50 * DAY, demo=True)
+        opens = [q for q in fake.sent if "position" not in q]
+        self.assertGreater(len({q["comment"] for q in opens}), 1)
+        self.assertIn("HBM:S7", {q["comment"] for q in opens})
+        for q in opens:
+            self.assertEqual(q["magic"], live["run"]["magic"])
+            self.assertGreaterEqual(abs(q["tp"] - q["price"]), 1.5 * abs(q["price"] - q["sl"]) - 0.02)
+            self.assertLessEqual(abs(q["price"] - q["sl"]) * 100 * q["volume"], 10500 * 0.0025)
+        self.assertIsNone(r.state.d["halt"])
 
     def test_timeout_but_filled_is_not_resent(self):
         r, fake = self.first_order("timeout_filled")

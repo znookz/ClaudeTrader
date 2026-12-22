@@ -1,4 +1,4 @@
-# กลยุทธ์ที่ดัดแปลงจาก handbook_bot (ใช้กับ backtest เท่านั้น: --variant <ชื่อ>) ค่าที่ไม่ระบุใช้ตาม handbook_bot.toml
+# กลยุทธ์ที่ดัดแปลงจาก handbook_bot (backtest: --variant <ชื่อ> · รันสด: [run].live_variant) ค่าที่ไม่ระบุใช้ตาม handbook_bot.toml
 # กฎและเกณฑ์ตัดสิน: handbook_bot/VARIANTS.md · เปลี่ยนค่าในนี้ = การทดสอบครั้งใหม่ ต้องตั้งชื่อใหม่
 
 # trial 27: จุดเข้าของตำรา Setup 1-5 เปลี่ยนเฉพาะ TP
@@ -16,3 +16,23 @@ gap_direction = "any"   # เลือกจากการนับความ
 tp_rr = 1.5
 enabled_setups = [7]
 break_swing_n = 1
+
+# บอทเดโม (ผู้ใช้สั่ง 2026-12-22): แต่ละไม้ใช้ท่าที่ตรงกับ pattern ของกราฟตอนนั้น ไม่ตัดท่าใดออกเพราะผลเดี่ยว ๆ
+# หลายท่าครบพร้อมกันในแท่งเดียว = ใช้ Setup เลขน้อยก่อน (G7) · ชุดรวมนี้ไม่เคย backtest ตามที่ผู้ใช้สั่ง
+[multi.rules]
+tp_rr = 1.5
+enabled_setups = [1, 2, 3, 4, 5, 6, 7]
+break_swing_n = 1
+gap_direction = "h4h1"   # FVG ใช้เมื่อ H4/H1 ไปทางเดียวกัน (trial 28 ใช้ "any")
+
+# ค่าที่ใช้เฉพาะตอนรันสด ไม่มีผลกับ backtest · ไม่มีตาราง live = รันสดไม่ได้
+[multi.live.run]
+magic = 20261213
+comment_prefix = "HBM"
+
+[multi.live.risk]
+risk_pct = 0.25
+
+[multi.live.files]
+runtime_dir = "journal/handbook_bot/multi"
+stop_file = "../STOP"   # ไฟล์ STOP ที่เดิม: journal/handbook_bot/STOP

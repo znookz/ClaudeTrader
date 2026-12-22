@@ -322,10 +322,10 @@ def main() -> int:
     ap.add_argument("--once", action="store_true", help="อุ่นเครื่อง ประเมินแท่งล่าสุด แสดงสถานะ แล้วจบ (ไม่ส่งออเดอร์)")
     ap.add_argument("--clear-halt", action="store_true")
     a = ap.parse_args()
-    cfg = load()
+    cfg = load(live=True)
     folder = ROOT / cfg["files"]["runtime_dir"]
     folder.mkdir(parents=True, exist_ok=True)
-    lock = open(folder / "lock", "w")
+    lock = open(ROOT / load()["files"]["runtime_dir"] / "lock", "w")  # ที่เดียวทุก variant: รันได้ทีละตัว
     try:
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
     except OSError:
@@ -340,7 +340,7 @@ def main() -> int:
     except MT5Error as e:
         print(f"!! {e}")
         return 1
-    print(f"handbook_bot โหมด {run.mode} · {run.c.symbol} · ป้อนแท่งย้อนหลังแล้ว {run.engine.views[1].m15.i + 1} แท่ง · ล็อกบัญชี ***{str(run.c.account().login)[-3:]}")
+    print(f"handbook_bot โหมด {run.mode} · {cfg['run']['live_variant'] or 'กฎตำรา'} · Setup {cfg['rules']['enabled_setups']} · เสี่ยง {cfg['risk']['risk_pct']}% · {run.c.symbol} · ป้อนแท่งย้อนหลังแล้ว {run.engine.views[1].m15.i + 1} แท่ง · ล็อกบัญชี ***{str(run.c.account().login)[-3:]}")
     if run.state.d["halt"]:
         print(f"!! หยุดเปิดออเดอร์ค้างอยู่: {run.state.d['halt']}")
     miss = load_news(cfg, run.offset).missing(int(run.server_now()))
