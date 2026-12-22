@@ -64,6 +64,14 @@ class Context:
     send_orders: bool
 
 
+def order_comment(exec_cfg: dict, strategy: str) -> str:
+    """注文コメント。長すぎると MT5 が注文ごと拒否するので、切り詰めずに起動時に止める（strategy 名が欠けると照合できない）。"""
+    comment, limit = f"{exec_cfg['orders']['comment_prefix']}:{strategy}", exec_cfg["orders"]["max_comment_length"]
+    if len(comment) > limit:
+        raise ExecutionBlocked(f"注文コメントが長すぎる（{len(comment)} > {limit} 文字）: {comment}")
+    return comment
+
+
 def _update_calendar_boundaries(ctx: Context, state: dict, risk_state, now: datetime) -> None:
     local = now.astimezone(ZoneInfo(ctx.display_tz))
     day = local.date().isoformat()
@@ -294,7 +302,7 @@ def _try_entry(ctx: Context, ctxs: list[Context], state: dict, risk_state, d1, h
             entry_type=ENTRY_LIMIT if is_limit else ENTRY_MARKET, base=base, stop_price=stop_price, tp_price=tp_price)
         return
 
-    comment = f"{ctx.exec_cfg['orders']['comment_prefix']}:{ctx.strategy}"
+    comment = order_comment(ctx.exec_cfg, ctx.strategy)
     context = f"event_risk={event_risk}; vol_regime={regime}; spread={quote.spread_points:g}pt"
     trade = {
         "strategy": ctx.strategy, "side": side, "risk_money": decision.risk_money, "stop_distance": stop_distance,
@@ -412,6 +420,8 @@ def build_contexts(strategies: list[str], symbol: str, send_orders: bool) -> tup
     if not strategies or len(set(strategies)) != len(strategies):
         raise ExecutionBlocked(f"strategies が空か重複している: {strategies}")
     exec_cfg, risk_cfg = load_execution_config(), load_risk_config()
+    for strategy in strategies:
+        order_comment(exec_cfg, strategy)
     backtest_cfg, market = load_backtest_config(), load_market_config()
     load_env()
     mt5 = connect()

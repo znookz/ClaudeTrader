@@ -583,6 +583,15 @@ class MultiStrategyTest(BotTestCase):
         self.assertEqual([e["strategy"] for e in events if e["event"] == "trade_closed"], ["b"])
         self.assertEqual(pd.read_csv(self.paths.trades_csv)["strategy"].iloc[0], "b")
 
+    def test_too_long_order_comment_stops_the_bot_before_connecting(self):
+        with self.assertRaises(bot.ExecutionBlocked):
+            bot.build_contexts(["x" * EXEC["orders"]["max_comment_length"]], "XAUUSD", False)
+
+    def test_configured_strategies_fit_the_order_comment(self):
+        cfg = load_execution_config()
+        for name in cfg["run"]["strategies"]:
+            self.assertTrue(bot.order_comment(cfg, name).endswith(f":{name}"))
+
     def test_only_one_position_when_both_signal(self):
         events = bot.run_step([self.named(n, stub_strategy(enter_long=True)) for n in ("a", "b")], NOW)
         self.assertEqual(len(self.broker.orders), 1)

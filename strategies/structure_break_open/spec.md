@@ -1,6 +1,6 @@
 # structure_break_open - structure breaks into open space (trial 25)
 
-Status: **INCONCLUSIVE on the holdout (2026-12-22); not running on demo.** Spec, rules and code committed (`7a3e687`) before the one-time run; the holdout is now used up.
+Status: **INCONCLUSIVE on the holdout (2026-12-22); runs on demo since 2026-12-22 (user decision, data collection).** Spec, rules and code committed (`7a3e687`) before the one-time run; the holdout is now used up.
 
 ## Origin (data-snooping)
 Found after the run of trial 24: of 1,136 in-sample trades, the 146 without a swing level ahead made +42.5R (+0.29R per trade, t 1.8); five trades made 36R of it and the median trade lost 1R. The in-sample window produced the idea, so its numbers are not evidence. The test is the holdout window only (2025-09-15 to 2026-12-21), which has never been run for any structure_break rule. The user approved opening it on 2026-12-22, overriding the usual order (in-sample pass first). Other, unrelated screens (hour-of-day, post-news drift) have covered that period.

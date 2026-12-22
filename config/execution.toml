@@ -21,7 +21,9 @@ symbol = "XAUUSDm"
 #   news_drift backtest FAILED (trial 22: PF 0.81, net -8.8R). Demo data collection only.
 # All listed strategies run at once; earlier = higher priority. They share one position and one pending order
 # (config/risk.toml max_open_positions). The strategy name is in bot_log.jsonl, trades.csv and the MT5 comment.
-strategies = ["news_drift", "swing_pullback"]
+# 2026-12-22 (later): user added structure_break_open (trial 25: INCONCLUSIVE on unseen data, +0.076R per trade, p = 0.34; not a pass).
+#   Ahead of swing_pullback because swing_pullback clearly lost in its backtest.
+strategies = ["news_drift", "structure_break_open", "swing_pullback"]
 # Identifies this bot's positions on the account.
 magic = 20260101
 poll_seconds = 60
@@ -48,7 +50,10 @@ allow_post_release_entry = true
 max_deviation_points = 30
 # Tried in this order until the broker accepts the fill mode.
 filling_modes = ["IOC", "FOK", "RETURN"]
-comment_prefix = "ClaudeTrader"
+# Order comment = "<comment_prefix>:<strategy>". The MT5 Python API refuses the whole order when it is longer
+# than max_comment_length (measured with order_check on 2026-12-22), so the bot refuses to start in that case.
+comment_prefix = "CT"
+max_comment_length = 29
 
 [files]
 bot_state = "journal/bot_state.json"
