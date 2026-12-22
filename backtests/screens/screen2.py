@@ -21,7 +21,7 @@ def run(tf, settle_min, hold_h, label):
         init=entry-d.close.iloc[j]
         k=i+hold_h*(60//(step.seconds//60))
         fwd=d.close.iloc[k]-entry
-        sp=d.spread.iloc[i]*0.01
+        sp=d.spread.iloc[i]*0.001
         rows.append((t,names.get(t),init,fwd,sp))
     r=pd.DataFrame(rows,columns=['t','name','init','fwd','sp'])
     r=r[r.init.abs()>0]

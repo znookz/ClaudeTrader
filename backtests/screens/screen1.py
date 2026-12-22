@@ -3,7 +3,7 @@ import sys, numpy as np, pandas as pd, json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 g=pd.read_parquet('data/XAUUSDm/H1.parquet').set_index('time'); e=pd.read_parquet('data/EURUSDm/H1.parquet').set_index('time')
-df=pd.DataFrame({'g':g.close,'e':e.close,'gs':g.spread*0.01}).dropna()   # gold spread in USD (point 0.01)
+df=pd.DataFrame({'g':g.close,'e':e.close,'gs':g.spread*0.001}).dropna()   # gold spread in USD (point 0.001 per symbol_info.json)
 df['rg']=np.log(df.g).diff(); df['re']=np.log(df.e).diff()
 # only consecutive hourly bars (skip gaps > 1.5h)
 gap=df.index.to_series().diff()>pd.Timedelta(hours=1.5)

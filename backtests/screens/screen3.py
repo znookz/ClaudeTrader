@@ -26,4 +26,4 @@ for k in obs:
         # non-overlapping sampling every Hh days
         s=pnl.iloc[::Hh]
         print(f'{k} lookback{L}d hold{Hh}d: n={len(s)} mean gross {s.mean():.1f} USD se {s.std()/np.sqrt(len(s)):.1f} t={s.mean()/(s.std()/np.sqrt(len(s))):.2f} hit {np.mean(s>0):.2f} | corr(ch,fwd)={d.ch.corr(d.fwd):.3f}')
-print('gold avg price move over 20d (abs):',round(float((m.g.shift(-20)-m.g).abs().mean()),1),'USD; round-trip cost ~2 USD')
+print('gold avg price move over 20d (abs):',round(float((m.g.shift(-20)-m.g).abs().mean()),1),'USD; round-trip cost ~0.4 USD')
