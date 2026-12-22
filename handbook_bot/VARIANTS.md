@@ -55,3 +55,19 @@ Rules (buy side; sell is the mirror image):
 4. Stop = lowest low from the swing low to the entry bar, minus 1.00 USD (plus spread for sells). Target 1.5 x risk. No trend filter: the marked trade was against H4 and H1.
 
 Everything else (filters, day rules, 1% risk, 20:45 UTC close, costs, period, decision rule including the random baseline for SUPPORTED) as in "Common" and "Pre-registered decision" above. Primary: 10,000 USD, both sides together. The buy side alone is descriptive. Related failures on the same data: `swing_break` (-45R), `structure_break` (-155R).
+
+## Result (2026-12-22): NOT SUPPORTED
+Pre-registered in commit `b3ced0c`. Mean <= 0, so the random baseline was not run.
+
+| | swing_choch (trial 29) |
+|---|---|
+| Orders / weekdays with an order | 1,481 / 87% (1.3 per weekday) |
+| Win rate | 42.7% (stop 602, target 396, 20:45 close 483) |
+| Net R, mean +- SE | **-10.3R, -0.007 +- 0.027**, PF 0.99 |
+| Money from 10,000 USD | -1,801 (max drawdown 42%) |
+| Before / from 2025-09-15 | -0.017 +- 0.032 / +0.016 +- 0.051 (440 orders) |
+| Zero cost | +34.5R, +0.023 +- 0.027 |
+| 1,000 USD | -50.3R (610 orders, none after 2025-09: lot below minimum) |
+
+- Near break-even, not a clear negative like `fvg_daily`; before cost it cannot be told from zero either.
+- Descriptive only: buys +28.4R, sells -38.7R; entries 00:00-04:00 UTC +55R. Both were seen after the run; using either is a new trial that needs unseen data.
