@@ -17,7 +17,11 @@ symbol = "XAUUSDm"
 # 2026-12-22 (later): user asked to trade all day -> smc_signal_allday (entries 00:00-19:00 UTC); backtest FAILED too (trial 17: PF 0.749, net -94R).
 # 2026-12-22 (later): user asked to trade their own style (swing trend, swing-line break, supply/demand for SL/TP) -> swing_break_sd; backtest FAILED (trial 19: PF 0.64, net -28R).
 # 2026-12-22 (later): user asked for trend from H4+H1 and a buy at the M15 swing low -> swing_pullback; backtest FAILED (trial 20: PF 0.77, net -49R).
-strategy = "swing_pullback"
+# 2026-12-22 (later): user asked for news trading next to the other strategies, with every trade labelled by strategy.
+#   news_drift backtest FAILED (trial 22: PF 0.81, net -8.8R). Demo data collection only.
+# All listed strategies run at once; earlier = higher priority. They share one position and one pending order
+# (config/risk.toml max_open_positions). The strategy name is in bot_log.jsonl, trades.csv and the MT5 comment.
+strategies = ["news_drift", "swing_pullback"]
 # Identifies this bot's positions on the account.
 magic = 20260101
 poll_seconds = 60
@@ -32,6 +36,12 @@ history_days_signal = 300
 require_backtest_pass = false
 # Entries are blocked when data/events/events.json is missing (news risk unknown).
 require_event_calendar = true
+
+[news_trading]
+# The risk manager blocks entries from 4 h before to 4 h after CPI/NFP/FOMC (config/events.toml).
+# true = strategies with `trades_news` may enter after the release (once their own news_block_after_min has passed),
+# at reduced size (event_caution_risk_multiplier). The block before a release stays. Only the user changes this.
+allow_post_release_entry = false
 
 [orders]
 max_deviation_points = 30

@@ -1,6 +1,6 @@
 # news_drift - follow the first move after CPI / NFP / FOMC for one hour (trial 22)
 
-Status: **pre-registered, not run yet**.
+Status: **FAILED in-sample (2026-12-22); listed on the demo bot by user decision for data collection only.** Spec, params and code committed (`5e9b03f`) before the run; holdout never opened.
 
 ## Hypothesis
 After a high-impact US release the first 30 minutes show which way the surprise pushed gold, and slower participants extend that move for about an hour.
@@ -28,3 +28,22 @@ The user asked on 2026-12-22 to run news trading next to the other strategies on
 
 ## Selection note
 Trial 22 on the same gold history (21 variants tried, none passed).
+
+## Result (in-sample, XAUUSDm M15, 2022-09-27 to 2025-09-15; holdout untouched)
+| Item | Value |
+|---|---|
+| Trades / win rate | 98 / 45.9% (exits: time 56, stop 42) |
+| Net R / per trade | **-8.8R / -0.090R** |
+| Gross R / avg cost | -3.5R / 0.054R |
+| Profit factor / at 2x costs / at 5x costs | 0.81 / 0.637 / 0.156 |
+| Max drawdown | 12.5% (limit 10%) |
+| Profitable time slices / positive parameter neighbours | 40% / 12.5% |
+| Random baseline | p = 0.73 (random -0.053R per trade) |
+| EURUSDm control PF | 0.386 |
+| Side check | BUY -13.2R (54), SELL +4.4R (44) |
+| Per event (descriptive) | CPI -4.9R (38), FOMC -4.2R (23), NFP +0.3R (37) |
+| Fade (descriptive) | PF 1.08, +0.03R per trade |
+
+- Fails six standard criteria, the side check and the news-spread check. The +2.16 USD hint of the screen covered all 138 events including the holdout period and had no stop; with a stop, on the in-sample part, gross is negative.
+- Sensitivity artifact: `settle_bars` 1 gave 0 trades because the 15-minute news block cancels it. `settle_bars` 3 gave PF 1.30 on 91 trades; it is one of 8 neighbours and is not a new candidate.
+- The screen used for the idea had looked at the holdout period, so the holdout is not clean for this hypothesis.

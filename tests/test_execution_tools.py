@@ -449,7 +449,7 @@ class LimitEntryTest(BotTestCase):
         self.assertEqual(self.broker.limits, [])
 
     def test_unsupported_columns_block_entry(self):
-        for extra in ({"entry_type": "stop", "entry_price": 2040.0, "entry_expiry_bars": 4.0}, {"max_hold_bars": 5.0}):
+        for extra in ({"entry_type": "stop", "entry_price": 2040.0, "entry_expiry_bars": 4.0}, {**LIMIT_SIGNAL, "max_hold_bars": 5.0}):
             self.paths.bot_state.unlink(missing_ok=True)
             events = bot.run_step(self.ctx(stub_strategy(enter_long=True, extra=extra)), NOW)
             self.assertIn("blocked_unsupported_signal", self.names(events))
@@ -552,6 +552,130 @@ class SessionRulesTest(BotTestCase):
         self.broker.positions = [Position(9, "XAUUSD", 1, 0.02, 2000.0, 1980.0, pd.Timestamp(NOW))]
         self.run_at(NOW.replace(hour=22), params=PARAMS)
         self.assertEqual(self.broker.closes, [])
+
+
+class MultiStrategyTest(BotTestCase):
+    """複数 strategy の同時運用。どの strategy の取引かが全記録に残り、建玉は全体で 1 つを超えない。"""
+
+    def named(self, name, module, params=PARAMS, exec_cfg=None):
+        ctx = self.ctx(module, exec_cfg=exec_cfg)
+        ctx.strategy, ctx.params = name, params
+        return ctx
+
+    def state(self):
+        return json.loads(self.paths.bot_state.read_text())
+
+    def closed(self, profit=30.0):
+        self.broker.positions = []
+        self.broker.summary = DealSummary(
+            entry_time=pd.Timestamp(NOW), exit_time=pd.Timestamp(NOW + timedelta(hours=1)), entry_price=2035.0, exit_price=2050.0,
+            profit=profit, swap=0.0, commission=0.0, exit_reason="manual",
+        )
+
+    def test_trade_is_labelled_with_the_strategy_that_opened_it(self):
+        ctxs = [self.named("a", stub_strategy()), self.named("b", stub_strategy(enter_long=True))]
+        events = bot.run_step(ctxs, NOW)
+        self.assertEqual([e["strategy"] for e in events if e["event"] == "order_sent"], ["b"])
+        self.assertEqual([e["strategy"] for e in events if e["event"] == "bar_processed"], ["a", "b"])
+        self.assertTrue(self.broker.orders[0]["comment"].endswith(":b"))
+        self.closed()
+        events = bot.run_step(ctxs, NOW + timedelta(minutes=1))
+        self.assertEqual([e["strategy"] for e in events if e["event"] == "trade_closed"], ["b"])
+        self.assertEqual(pd.read_csv(self.paths.trades_csv)["strategy"].iloc[0], "b")
+
+    def test_only_one_position_when_both_signal(self):
+        events = bot.run_step([self.named(n, stub_strategy(enter_long=True)) for n in ("a", "b")], NOW)
+        self.assertEqual(len(self.broker.orders), 1)
+        skipped = [e for e in events if e["event"] == "skipped_position_open"]
+        self.assertEqual([(e["strategy"], e["held_by"]) for e in skipped], [("b", "a")])
+
+    def test_only_the_owner_closes_by_signal(self):
+        bot.run_step([self.named("a", stub_strategy(enter_long=True)), self.named("b", stub_strategy())], NOW)
+        later = NOW + timedelta(hours=4)
+        self.broker.set_time(later)
+        bot.run_step([self.named("a", stub_strategy()), self.named("b", stub_strategy(exit_long=True))], later)
+        self.assertEqual(self.broker.closes, [])
+
+    def test_pending_order_of_higher_priority_is_kept_and_lower_is_replaced(self):
+        limit = stub_strategy(enter_long=True, extra=LIMIT_SIGNAL)
+        events = bot.run_step([self.named("a", limit), self.named("b", limit)], NOW)
+        self.assertEqual(len(self.broker.limits), 1)
+        self.assertIn("blocked_other_strategy_pending", self.names(events))
+        self.assertEqual(self.state()["pending_order"]["strategy"], "a")
+
+        self.paths.bot_state.write_text(json.dumps({**self.state(), "last_processed_bars": {}, "pending_order": {**self.state()["pending_order"], "strategy": "b"}}))
+        bot.run_step([self.named("a", stub_strategy(enter_long=True)), self.named("b", stub_strategy())], NOW)
+        self.assertEqual(len(self.broker.cancelled), 1)     # 成行の前に待機注文を消す（建玉 2 つを防ぐ）
+        self.assertEqual(len(self.broker.orders), 1)
+        self.assertIsNone(self.state()["pending_order"])
+
+    def test_no_market_entry_if_the_pending_order_cannot_be_cancelled(self):
+        bot.run_step([self.named("a", stub_strategy()), self.named("b", stub_strategy(enter_long=True, extra=LIMIT_SIGNAL))], NOW)
+        self.broker.cancel_order = lambda order_id: OrderResult(False, "already filled")
+        self.paths.bot_state.write_text(json.dumps({**self.state(), "last_processed_bars": {}}))
+        bot.run_step([self.named("a", stub_strategy(enter_long=True)), self.named("b", stub_strategy())], NOW)
+        self.assertEqual(self.broker.orders, [])
+
+    def test_max_hold_closes_at_the_time_limit(self):
+        ctx = self.named("a", stub_strategy(enter_long=True, extra={"max_hold_bars": 1.0}))
+        bot.run_step(ctx, NOW)
+        bar_close = NOW - timedelta(minutes=10)
+        self.assertEqual(pd.Timestamp(self.state()["open_trade"]["close_after"]), pd.Timestamp(bar_close + timedelta(hours=4)))
+        idle = self.named("a", stub_strategy())
+        bot.run_step(idle, bar_close + timedelta(hours=3, minutes=59))
+        self.assertEqual(self.broker.closes, [])
+        events = bot.run_step(idle, bar_close + timedelta(hours=4))
+        self.assertIn("time_close_sent", self.names(events))
+        self.assertEqual(self.broker.closes, [7])
+        self.closed()
+        bot.run_step(idle, bar_close + timedelta(hours=4, minutes=1))
+        self.assertEqual(pd.read_csv(self.paths.trades_csv)["exit_reason"].iloc[0], "time")
+
+    def test_session_rules_of_the_owner_apply(self):
+        ctxs = [self.named("day", stub_strategy(), INTRADAY_PARAMS), self.named("swing", stub_strategy(enter_long=True))]
+        bot.run_step(ctxs, NOW)
+        late = NOW.replace(hour=20, minute=46)
+        bot.run_step([self.named("day", stub_strategy(), INTRADAY_PARAMS), self.named("swing", stub_strategy())], late)
+        self.assertEqual(self.broker.closes, [])            # swing の建玉に day trading の引けは適用しない
+
+    def test_one_failing_strategy_does_not_stop_the_other(self):
+        def boom(d1, h4, params):
+            raise ValueError("bad data")
+        with self.assertRaises(ValueError):
+            bot.run_step([self.named("a", SimpleNamespace(generate_signals=boom)), self.named("b", stub_strategy(enter_long=True))], NOW)
+        self.assertEqual(len(self.broker.orders), 1)
+        self.assertEqual(self.state()["open_trade"]["strategy"], "b")
+        self.assertIn("strategy_error", self.paths.event_log.read_text(encoding="utf-8"))
+
+
+class NewsTradingTest(BotTestCase):
+    named = MultiStrategyTest.named
+    NEWS_PARAMS = {**INTRADAY_PARAMS, "trades_news": True, "intraday": {**INTRADAY_PARAMS["intraday"], "news_block_after_min": 15}}
+
+    def entry(self, minutes_since_release, allow=True, params=NEWS_PARAMS):
+        self.write_events([{"name": "CPI", "impact": "high", "time_utc": (NOW - timedelta(minutes=minutes_since_release)).isoformat()}])
+        cfg = {**EXEC, "news_trading": {"allow_post_release_entry": allow}}
+        bot.run_step(self.named("news", stub_strategy(enter_long=True), params, cfg), NOW)
+        return self.broker.orders
+
+    def test_blocked_unless_the_user_allows_it(self):
+        self.assertEqual(self.entry(30, allow=False), [])
+
+    def test_allowed_after_release_at_half_size(self):
+        orders = self.entry(30)
+        self.assertEqual([o["lots"] for o in orders], [0.01])   # 通常は 0.02
+
+    def test_too_soon_after_release_is_blocked(self):
+        self.assertEqual(self.entry(10), [])
+
+    def test_before_a_release_is_still_blocked(self):
+        self.assertEqual(self.entry(-60), [])
+
+    def test_other_strategies_do_not_get_the_exemption(self):
+        self.assertEqual(self.entry(100, params=INTRADAY_PARAMS), [])
+
+    def test_shipped_default_is_off(self):
+        self.assertFalse(EXEC["news_trading"]["allow_post_release_entry"])
 
 
 class ReconnectTests(unittest.TestCase):

@@ -15,7 +15,7 @@ from tools.risk.config import load_risk_config
 
 REPORT_CONFIG_PATH = REPO_ROOT / "config" / "report.toml"
 SIDE_LABEL = {1: "ซื้อ (Long)", -1: "ขาย (Short)"}
-EXIT_LABEL = {"stop": "โดน stop", "signal": "สัญญาณออก", "end_of_data": "สิ้นสุดข้อมูล"}
+EXIT_LABEL = {"target": "ถึงเป้ากำไร", "flat": "ปิดตามเวลา/ก่อนข่าว", "time": "ครบเวลาถือ", "stop": "โดน stop", "signal": "สัญญาณออก", "end_of_data": "สิ้นสุดข้อมูล"}
 TIME_COLUMNS = ["entry_time", "exit_time"]
 REQUIRED_COLUMNS = ["entry_time", "exit_time", "side", "entry_price", "exit_price", "stop_distance",
                     "net_r", "cost_r", "exit_reason", "entry_reason"]
@@ -46,6 +46,19 @@ def _signed(x: float, suffix: str = "") -> str:
     return f"{x:+.2f}{suffix}"
 
 
+def _strategy_tag(t) -> str:
+    return f"[{t['strategy']}] " if isinstance(t.get("strategy"), str) else ""
+
+
+def render_by_strategy(trades: pd.DataFrame) -> str:
+    """strategy ごとの成績表（複数の strategy を同時に動かしているときの比較用）。"""
+    lines = ["## สรุปแยกตามกลยุทธ์\n", "| กลยุทธ์ | ไม้ที่ปิด | ชนะ | รวม R | เฉลี่ยต่อไม้ | เงินจริง |", "|---|---|---|---|---|---|"]
+    for name, g in trades.groupby("strategy"):
+        money = _signed(float(g["pnl"].sum())) if "pnl" in g.columns and g["pnl"].notna().any() else "-"
+        lines.append(f"| {name} | {len(g)} | {int((g['net_r'] > 0).sum())} | {_signed(float(g['net_r'].sum()), 'R')} | {_signed(float(g['net_r'].mean()), 'R')} | {money} |")
+    return "\n".join(lines) + "\n"
+
+
 def render_day(trades: pd.DataFrame, day, risk_pct: float | None) -> str:
     opened = trades[trades["entry_day"] == day]
     closed = trades[trades["exit_day"] == day]
@@ -65,7 +78,7 @@ def render_day(trades: pd.DataFrame, day, risk_pct: float | None) -> str:
         lines.append("### ไม้ที่เปิด\n")
         for n, (_, t) in enumerate(opened.iterrows(), 1):
             lines.append(
-                f"{n}. {t['entry_time']:%H:%M} {SIDE_LABEL[int(t['side'])]} ที่ {_price(t['entry_price'])} "
+                f"{n}. {_strategy_tag(t)}{t['entry_time']:%H:%M} {SIDE_LABEL[int(t['side'])]} ที่ {_price(t['entry_price'])} "
                 f"| stop ห่าง {_price(t['stop_distance'])}\n   - **เหตุผลที่เข้า:** {t['entry_reason']}"
             )
             if "context" in t and isinstance(t["context"], str) and t["context"]:
@@ -75,7 +88,7 @@ def render_day(trades: pd.DataFrame, day, risk_pct: float | None) -> str:
         lines.append("### ไม้ที่ปิด\n")
         for n, (_, t) in enumerate(closed.iterrows(), 1):
             lines.append(
-                f"{n}. {SIDE_LABEL[int(t['side'])]} เปิด {t['entry_time']:%Y-%m-%d %H:%M} ที่ {_price(t['entry_price'])} "
+                f"{n}. {_strategy_tag(t)}{SIDE_LABEL[int(t['side'])]} เปิด {t['entry_time']:%Y-%m-%d %H:%M} ที่ {_price(t['entry_price'])} "
                 f"→ ปิด {t['exit_time']:%H:%M} ที่ {_price(t['exit_price'])} ({EXIT_LABEL.get(t['exit_reason'], t['exit_reason'])}) "
                 f"| **{_signed(t['net_r'], 'R')}** (ต้นทุน {t['cost_r']:.2f}R)"
             )
@@ -98,6 +111,8 @@ def render_report(trades: pd.DataFrame, start, end, title: str, tz: str, risk_pc
         f"สรุปช่วง {days[0]} ถึง {days[-1]}: มี {len(days)} วันที่มีการเทรด | ไม้ที่ปิดทั้งหมด {len(in_range)} "
         f"| รวม {_signed(float(in_range['net_r'].sum()), 'R')}\n"
     )
+    if "strategy" in in_range.columns and len(in_range):
+        out.append(render_by_strategy(in_range))
     out += [render_day(trades, d, risk_pct) for d in days]
     return "\n".join(out)
 
@@ -119,7 +134,7 @@ def main(argv: list[str]) -> int:
 
     start = pd.Timestamp(args.date or args.start).date() if (args.date or args.start) else min(trades["entry_day"])
     end = pd.Timestamp(args.date or args.end).date() if (args.date or args.end) else max(trades["exit_day"])
-    meta = " / ".join(str(trades[c].iloc[0]) for c in ("source", "symbol", "strategy") if c in trades.columns and len(trades))
+    meta = " / ".join(", ".join(sorted(trades[c].astype(str).unique())) for c in ("source", "symbol", "strategy") if c in trades.columns and len(trades))
     title = f"รายงานการเทรด {start}" + (f" ถึง {end}" if end != start else "") + (f" ({meta})" if meta else "")
 
     text = render_report(trades, start, end, title, tz, risk_pct)

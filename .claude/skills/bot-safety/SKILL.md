@@ -10,7 +10,9 @@ description: Review or change the execution bot code safely - gates, risk calls,
 2. `check_mode`: config mode, `.env` TRADING_MODE and the real account type must agree; demo config on a real account is blocked; live needs `[live].enabled`, env and a real account.
 3. Backtest gate: orders only if the latest report for the same `params_hash` is `CRITERIA_MET`.
 4. Fails closed: missing event calendar, contract violation, stale signal (older than `max_signal_age_minutes`), halt file, untracked open position => no entry.
-5. Every bar is processed once (`last_processed_bar`); exits still run on stale bars.
+5. Every bar is processed once per strategy (`last_processed_bars`); exits still run on stale bars.
+8. Several strategies may run (`[run].strategies`, earlier = higher priority) but share one position and one pending order; every log event, trade row and order comment carries the owning strategy, and session/exit rules are those of the owner.
+9. Entries inside the post-release blackout need `trades_news` in params and `[news_trading].allow_post_release_entry = true` (user only); the block before a release always holds.
 6. Every closed trade is appended to `journal/trades.csv` (schema `llm-docs/journal-schema.md`) with its `entry_reason`; the risk state is updated from it.
 7. First run takes equity from the broker, not from `starting_balance`.
 
