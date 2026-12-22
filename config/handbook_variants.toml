@@ -1,0 +1,12 @@
+# กลยุทธ์ที่ดัดแปลงจาก handbook_bot (ใช้กับ backtest เท่านั้น: --variant <ชื่อ>) ค่าที่ไม่ระบุใช้ตาม handbook_bot.toml
+# กฎและเกณฑ์ตัดสิน: handbook_bot/VARIANTS.md · เปลี่ยนค่าในนี้ = การทดสอบครั้งใหม่ ต้องตั้งชื่อใหม่
+
+# trial 27: จุดเข้าของตำรา Setup 1-5 เปลี่ยนเฉพาะ TP
+[tp15.rules]
+tp_rr = 1.5
+
+# trial 28: เข้าเมื่อราคากลับเข้า FVG ของ M15
+[fvg_daily.rules]
+tp_rr = 1.5
+enabled_setups = [6]
+gap_direction = "any"   # เลือกจากการนับความถี่เท่านั้น (ก่อนเห็นผลกำไรขาดทุน)

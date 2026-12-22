@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = ROOT / "config" / "handbook_bot.toml"
+VARIANTS = ROOT / "config" / "handbook_variants.toml"
 MODES = ("backtest", "dry_run", "demo")
 
 
@@ -25,14 +26,20 @@ class Rules:
     m5_mode: bool = False
     enabled_setups: tuple[int, ...] = (1, 2, 3, 4, 5)
     n17: str = "zone"
+    tp_rr: Decimal | None = None  # None = TP ตามตำรา · มีค่า = TP ห่างจาก Entry เป็นกี่เท่าของความเสี่ยง (ไม่ใช่กฎของตำรา)
+    gap_direction: str = "h4h1"  # Setup 6: "h4h1" | "h4" | "h4_bos" | "any"
 
 
 def to_ticks(price: float, tick_size: float) -> int:
     return round(price / tick_size)
 
 
-def load(path: Path = DEFAULT_CONFIG) -> dict:
+def load(path: Path = DEFAULT_CONFIG, variant: str = "") -> dict:
+    """variant = ชื่อตารางใน handbook_variants.toml ที่ทับค่าของ config หลัก (ใช้กับ backtest เท่านั้น)"""
     cfg = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    if variant:
+        for section, values in tomllib.loads(VARIANTS.read_text(encoding="utf-8"))[variant].items():
+            cfg[section].update(values)
     if cfg["run"]["mode"] not in MODES:
         raise ValueError(f"mode ต้องเป็นหนึ่งใน {MODES} (ไม่มีโหมด live)")
     if cfg["p5"]["mode"] not in ("close", "hold"):
@@ -49,6 +56,7 @@ def rules_from(cfg: dict, tick_size: float) -> Rules:
         body_min=r["body_min"], tol=to_ticks(r["tol"], tick_size), max_wait=r["max_wait"], range_min=r["range_min"],
         level_lookback=r["level_lookback"], h1_lookback=r["h1_lookback"], m5_mode=r["m5_mode"],
         enabled_setups=tuple(r["enabled_setups"]), n17=r["n17"],
+        tp_rr=Decimal(str(r["tp_rr"])) if "tp_rr" in r else None, gap_direction=r.get("gap_direction", "h4h1"),
     )
 
 

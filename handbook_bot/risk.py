@@ -1,7 +1,7 @@
 """G2–G4, G8, สูตร Lot (A.4) และกฎหยุดของวัน (A.8) — pure code ใช้ร่วมกันทุกโหมด"""
 from dataclasses import asdict, dataclass
 from datetime import datetime, time, timedelta, timezone
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_CEILING, ROUND_DOWN, Decimal
 
 from .config import Rules, parse_hhmm, to_ticks
 from .engine import FAIL_G4, FAIL_G8, FAIL_OTHER, OPENED, Outcome, Signal
@@ -181,8 +181,11 @@ def price_order(sig: Signal, q: Quote, pol: Policy, spec: ContractSpec, ledger: 
     r, d = pol.rules, sig.dir
     entry = d * (q.ask if d > 0 else q.bid)  # มุมมองฝั่ง Buy
     sl = sig.sl_ref - r.buffer - (q.spread if d < 0 else 0)
-    between = [p for p in sig.obstacles if entry < p < sig.tp]
-    tp = min(between, default=sig.tp)
+    if r.tp_rr:  # TP เป็นเท่าของความเสี่ยง: ไม่ใช้ TP ของ Setup และไม่ตรวจ G3
+        between, tp = [], entry + int((r.tp_rr * (entry - sl)).to_integral_value(ROUND_CEILING))
+    else:
+        between = [p for p in sig.obstacles if entry < p < sig.tp]
+        tp = min(between, default=sig.tp)
     risk, reward = entry - sl, tp - entry
     if risk <= 0 or reward <= 0:
         return None, ["G4:Entry เลย SL หรือ TP แล้ว"]

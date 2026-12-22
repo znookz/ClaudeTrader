@@ -104,10 +104,11 @@ def main() -> int:
     ap.add_argument("--balance", type=float)
     ap.add_argument("--tag", default="")
     ap.add_argument("--m5", action="store_true", help="โหมด M5 (12.10) แทนค่าใน config")
+    ap.add_argument("--variant", default="", help="ชื่อใน config/handbook_variants.toml")
     ap.add_argument("--no-news", action="store_true")
     ap.add_argument("--no-cost", action="store_true", help="Spread/Slippage = 0 (ใช้ตรวจว่าต้นทุนทำงาน ไม่ใช่ผลที่ใช้อ้างอิง)")
     a = ap.parse_args()
-    cfg = load()
+    cfg = load(variant=a.variant)
     cfg["rules"]["m5_mode"] |= a.m5
     bars, spec, meta = load_history(cfg)
     if a.no_cost:
@@ -116,7 +117,7 @@ def main() -> int:
     news = None if a.no_news or not cfg["backtest"]["use_news"] else load_news(cfg)
     balance = a.balance or cfg["backtest"]["initial_balance"]
     res = run(bars, spec, cfg, news, balance)
-    print(write_report(res, bars, spec, meta, cfg, balance, news is not None, a.tag))
+    print(write_report(res, bars, spec, meta, cfg, balance, news is not None, "_".join(x for x in (a.variant, a.tag or str(int(balance))) if x)))
     return 0
 
 

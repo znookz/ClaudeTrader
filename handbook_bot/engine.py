@@ -9,10 +9,11 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from .config import Rules
-from .detectors import UP, Bar, Series, Swing, Zone, d5_sweep, d7_confirm, mirror
+from .detectors import UP, Bar, Series, Swing, Zone, d5_sweep, d6_fvg, d7_confirm, mirror
 
 M5, M15, H1, H4 = 300, 900, 3600, 14400
 BREAKOUT, RETEST, REVERSAL = 3, 4, 5
+GAP = 6  # ไม่ใช่กฎของตำรา: ราคากลับเข้า FVG ใด ๆ ของ M15 แล้วมีแท่งยืนยัน (ใช้ V5–V6 ของตำราเป็นแบบ)
 ZONE_ORDER = {"a": 0, "b": 1, "fvg": 2}  # B2/S2
 
 OPENED, FAIL_G4, FAIL_G8, FAIL_OTHER = "OPENED", "G4", "G8", "OTHER"
@@ -96,6 +97,16 @@ class ReversalPlan:  # Setup 5
 
 
 @dataclass
+class GapPlan:  # Setup 6
+    zone: Zone
+    ret: int
+
+    @property
+    def id(self) -> str:
+        return self.zone.id
+
+
+@dataclass
 class Candidate:
     signal: Signal
     plan: object
@@ -115,6 +126,8 @@ class View:
         self.pullbacks: list[PullbackPlan] = []
         self.retests: list[RetestPlan] = []
         self.reversals: list[ReversalPlan] = []
+        self.gaps: list[GapPlan] = []
+        self.h4_bos = 0
         self.h1_break = False  # ยกเลิก (ข): H1 ปิดต่ำกว่า Swing Low ล่าสุดของ H1
         self._log = log
         self.now = 0
@@ -148,7 +161,7 @@ class View:
             self.log("zone", "G7:โซนล่าสุดเปลี่ยน", cur.id, "ราคายังไม่เข้า เลิกใช้")
         if z.id in self.used_zones:
             z.state = "used"
-        elif z.kind != "fvg" and (not self.m15.times or z.avail_t < self.m15.times[0]):
+        elif z.kind not in ("fvg", "gap") and (not self.m15.times or z.avail_t < self.m15.times[0]):
             z.state = "unverifiable"  # ไม่มี M15 ตั้งแต่โซนเริ่มใช้ได้ → ตรวจ B3/V2 ไม่ได้ = ไม่เข้า
         self.zones[slot] = z
 
@@ -159,6 +172,10 @@ class View:
 
     def on_h4(self, b: Bar) -> None:
         self.h4.push(b)
+        if self.h4.highs and b.c > self.h4.highs[-1].price:
+            self.h4_bos = UP
+        elif self.h4.lows and b.c < self.h4.lows[-1].price:
+            self.h4_bos = -UP
         self._set_zone("H4a", self.h4.zone_a("H4"))
         self._set_zone("H4b", self.h4.zone_b("H4"))
 
@@ -231,6 +248,8 @@ class View:
         new_fvg = self.m15.d10_zone()
         self.reversals = [p for p in self.reversals if self._step_reversal(p, b, new_fvg, out)]
         self._start_reversal(b)
+        if GAP in self.r.enabled_setups:
+            self._gaps(b, out)
         if new_fvg:  # โซนใหม่ใช้ได้ตั้งแต่แท่งถัดไป
             self._set_zone("FVG", new_fvg)
         self.h1_break = False
@@ -268,7 +287,7 @@ class View:
             if d7_confirm(b, self.r.body_min):
                 if not self.dir_trend:
                     return self._cancel("B:12.4", p.id, "ทิศ H4/H1 ไม่ตรงตาราง ณ แท่งยืนยัน")
-                tp = self.pullback_tp(p)
+                tp = b.c if self.r.tp_rr else self.pullback_tp(p)
                 if tp is None:
                     return self._cancel("B:TP ไม่ใช่ Swing", p.id, "จุดสูงสุดก่อนย่อไม่ใช่ Swing ที่ยืนยันแล้ว")
                 sig = self.signal(1 if self.dir > 0 else 2, self.m15.min_low(p.sweep, i), tp, z.kind, p.id, self.now,
@@ -378,6 +397,40 @@ class View:
         for z in rest:
             self.use_zone(z, "V:แท่ง Sweep เดียวกันเข้าหลายโซน H4")
 
+    @property
+    def dir_gap(self) -> bool:
+        """h4h1 = ตารางของตำรา · h4 = D2 ของ H4 · h4_bos = ฝั่งที่ H4 ปิดทะลุ Swing ล่าสุด (มีทิศเสมอ) · any = ไม่กรอง"""
+        return {"h4h1": self.dir_trend, "h4": self.h4.trend() == UP, "h4_bos": self.h4_bos == UP, "any": True}[self.r.gap_direction]
+
+    def _gaps(self, b: Bar, out: list[Candidate]) -> None:
+        """Setup 6: ติดตาม FVG ล่าสุดของฝั่งนี้ · ใช้ได้ครั้งเดียว · ตรวจทิศตอนเข้าโซนและตอนยืนยัน"""
+        for z in self._entered(("GAP",), b):
+            if self.dir_gap:
+                z.state = "active"
+                self.used_zones[z.id] = "แผน"
+                self.gaps.append(GapPlan(z, self.m15.i))
+                self.log("start", "F2", z.id, "ราคากลับเข้า FVG ครั้งแรก")
+            else:
+                self.use_zone(z, "F:ทิศไม่ตรง ณ แท่งที่เข้า FVG")
+        self.gaps = [p for p in self.gaps if self._step_gap(p, b, out)]
+        m = self.m15
+        gap = d6_fvg(m.bars[-3], b) if len(m.bars) >= 3 else None
+        if gap:  # ใช้ได้ตั้งแต่แท่งถัดไป
+            self._set_zone("GAP", Zone("M15", "gap", m.bars[-2].t, gap[0], gap[1], b.t + M15))
+
+    def _step_gap(self, p: GapPlan, b: Bar, out: list[Candidate]) -> bool:
+        m, i, z = self.m15, self.m15.i, p.zone
+        if b.c < z.lo:
+            return self._cancel("F:ยกเลิก(ก)", p.id, "M15 ปิดเลยขอบไกลของ FVG")
+        if b.l <= z.hi and b.c > m.bars[i - 1].h and d7_confirm(b, self.r.body_min):
+            if not self.dir_gap:
+                return self._cancel("F:ทิศ", p.id, "ทิศไม่ตรง ณ แท่งยืนยัน")
+            out.append(Candidate(self.signal(GAP, m.min_low(p.ret, i), b.c, "gap", p.id, self.now), p, 0))
+            return False
+        if i - p.ret >= self.r.max_wait:
+            return self._cancel("F:ยกเลิก(ข)", p.id, "ไม่เกิดแท่งยืนยันภายใน MAX_WAIT")
+        return True
+
     def _step_reversal(self, p: ReversalPlan, b: Bar, new_fvg: Zone | None, out: list[Candidate]) -> bool:
         m, i, w = self.m15, self.m15.i, self.r.max_wait
         if b.c < p.zone.lo or b.c < m.bars[p.sweep].l:
@@ -412,7 +465,9 @@ class View:
             if not self.dir_reversal:
                 return self._cancel("V:12.4", p.id, "ทิศ H4/H1 ไม่ตรงตาราง ณ แท่งยืนยัน")
             before = [s for s in m.highs if s.idx < p.broken.idx][-1:] if p.broken else []
-            if not before or before[0].price <= b.c:
+            if self.r.tp_rr:
+                before = [Swing(i, b.c, b)]
+            elif not before or before[0].price <= b.c:
                 return self._cancel("V:ไม่มี TP", p.id, "ไม่มี Swing High ก่อนหน้า หรือไม่สูงกว่า Entry")
             sig = self.signal(REVERSAL, m.min_low(p.sweep, i), before[0].price, p.zone.kind, p.id, self.now)
             out.append(Candidate(sig, p, ZONE_ORDER[p.zone.kind]))
@@ -439,7 +494,7 @@ class View:
                 self.pullbacks.remove(p)
                 self._cancel("B:12.4", p.id, "ทิศ H4/H1 ไม่ตรงตาราง ณ แท่งยืนยัน M5")
                 continue
-            tp = self.pullback_tp(p)
+            tp = b.c if self.r.tp_rr else self.pullback_tp(p)
             if tp is None:  # ข้อยกเว้นของ 12.10 ข้อ 4 มีเฉพาะ RR/Lot (G4)
                 self.pullbacks.remove(p)
                 self._cancel("B:TP ไม่ใช่ Swing", p.id, "จุดสูงสุดก่อนย่อไม่ใช่ Swing ที่ยืนยันแล้ว")
@@ -459,7 +514,7 @@ class View:
                 self.pullbacks.remove(p)
             if status == FAIL_G4:
                 return
-        if s.setup in (1, 2, REVERSAL):
+        if s.setup in (1, 2, REVERSAL, GAP):
             p.zone.state = "used"
             self.used_zones[p.zone.id] = status
         elif s.setup == BREAKOUT and status in (FAIL_G4, FAIL_G8):
@@ -545,6 +600,8 @@ class Engine:
             for p in v.retests:
                 need = "T4 ไม่ผ่าน: ยังไม่กลับมาแตะโซน" if p.touch is None else "T5 ไม่ผ่าน: ยังไม่มีแท่งปฏิเสธ"
                 out["plans"].append({"side": side, "setup": 4, "id": p.id, "waiting": need, "bars": i - (p.touch or p.brk)})
+            for p in v.gaps:
+                out["plans"].append({"side": side, "setup": GAP, "id": p.id, "waiting": "F3: รอแท่งยืนยัน", "bars": i - p.ret})
             for p in v.reversals:
                 need = "V4: รอ CHoCH" if p.choch is None else "V5: รอราคากลับเข้า FVG" if p.ret is None else "V6: รอแท่งยืนยัน"
                 out["plans"].append({"side": side, "setup": 5, "id": p.id, "waiting": need, "bars": i - (p.ret or p.choch or p.sweep)})

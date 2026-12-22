@@ -25,7 +25,7 @@ from .paper import PaperBook, Position, Trade
 from .risk import DAY, Ledger, OrderPlan, Policy, decide
 
 HTF_EXTRA_DAYS = 120  # H4/H1 ก่อนจุดเริ่ม เพื่อให้ Swing และโซนครบ
-SETUP_NAMES = {1: "Buy", 2: "Sell", 3: "Breakout", 4: "Retest", 5: "Reversal"}
+SETUP_NAMES = {1: "Buy", 2: "Sell", 3: "Breakout", 4: "Retest", 5: "Reversal", 6: "FVG"}
 DAILY_BREAK = range(20, 24)  # ชั่วโมง UTC ที่ตลาดทองพักรายวัน/ปิดสุดสัปดาห์
 
 

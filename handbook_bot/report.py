@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 
 from .config import ROOT
 
-NAMES = {1: "1 Buy", 2: "2 Sell", 3: "3 Breakout", 4: "4 Retest", 5: "5 Reversal"}
-KINDS = {"a": "D9(ก)", "b": "D9(ข)", "fvg": "D10 FVG", "level": "ระดับ"}
+NAMES = {1: "1 Buy", 2: "2 Sell", 3: "3 Breakout", 4: "4 Retest", 5: "5 Reversal", 6: "6 FVG"}
+KINDS = {"a": "D9(ก)", "b": "D9(ข)", "fvg": "D10 FVG", "level": "ระดับ", "gap": "FVG ใด ๆ"}
 SMALL_SAMPLE = 30
 
 
@@ -71,7 +71,8 @@ def write_report(res, bars, spec, meta, cfg, balance: float, news_on: bool, tag:
     dd, ddr, streak = drawdowns(tr, balance)
     p5 = f"(ก) ปิดบังคับ {cfg['p5']['close_time']}" if cfg["p5"]["mode"] == "close" else "(ข) ถือถึง SL/TP"
     L = [f"# Backtest handbook_bot — {cfg['run']['symbol']} ({stem})", "",
-         "กฎ: ตำราบทที่ 12 (D1–D10, G1–G8, Setup 1–5, P1–P7) ค่าพารามิเตอร์เป็นค่าตัวอย่างของตำรา ไม่ได้ปรับให้เข้ากับข้อมูล", "",
+         "กฎ: ตำราบทที่ 12 (D1–D10, G1–G8, Setup 1–5, P1–P7) ค่าพารามิเตอร์เป็นค่าตัวอย่างของตำรา ไม่ได้ปรับให้เข้ากับข้อมูล" if "tp_rr" not in cfg["rules"]
+         else f"**ไม่ใช่กฎของตำราทั้งหมด**: TP = {cfg['rules']['tp_rr']} เท่าของความเสี่ยง · Setup ที่เปิด {cfg['rules']['enabled_setups']} · กฎและเกณฑ์ตัดสินที่ล็อกไว้ก่อนทดสอบ: handbook_bot/VARIANTS.md", "",
          "## ข้อมูลและเงื่อนไข", "",
          f"- ช่วงที่ทดสอบ {ts(res.first_t)} ถึง {ts(res.last_t)} (เวลา Server = UTC) · {res.n_bars} แท่ง",
          f"- Balance เริ่มต้น {balance:,.2f} USD · ความเสี่ยง {cfg['risk']['risk_pct']} % ของ Balance ต้นวัน",
@@ -111,7 +112,7 @@ def write_report(res, bars, spec, meta, cfg, balance: float, news_on: bool, tag:
     L += ["", f"กรณี N17 เกิด {n17} ครั้ง (ตั้งค่า n17 = \"{cfg['rules']['n17']}\")", "",
           "## คำเตือน", "",
           f"1. ขนาดตัวอย่าง: ตำราให้เก็บอย่างน้อยหลายสิบตัวอย่างต่อ Setup ก่อนสรุปอะไร กลุ่มที่น้อยกว่า {SMALL_SAMPLE} ออเดอร์สรุปไม่ได้",
-          "2. Overfitting: ไม่มีการปรับพารามิเตอร์ ใช้ค่าตัวอย่างของตำราชุดเดียว · ข้อมูลทองชุดนี้ถูกใช้ทดสอบกฎชุดอื่นของโปรเจกต์มาแล้ว 25 แบบ",
+          "2. Overfitting: ไม่มีการปรับพารามิเตอร์ ข้อมูลทองชุดนี้ถูกใช้ทดสอบกฎชุดอื่นของโปรเจกต์มาแล้วอย่างน้อย 25 แบบ",
           "3. ผลในอดีตไม่รับประกันผลในอนาคต และแท่ง M15 ไม่บอกลำดับราคาภายในแท่ง (SL กับ TP ในแท่งเดียวกันนับเป็น SL)",
           "4. A15: ราคาเปิดกระโดดข้าม SL ปิดที่ราคาเปิด · ข้าม TP ปิดที่ TP · ปิดตามเวลาที่ราคาเปิดของแท่งแรกที่ถึงเวลา · A16: ผลคิดจากยอดสุทธิรวมต้นทุน",
           "5. กรณีขอบที่ตำราไม่ได้กำหนดและโปรแกรมเลือกเอง ดู handbook_bot/README.md หัวข้อ \"ข้อสมมติ\"", "",
