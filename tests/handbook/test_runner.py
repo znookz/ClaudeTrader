@@ -133,6 +133,16 @@ class TestDryRun(Base):
             r.poll()
         self.assertEqual((r.state.d["signals"], r.book.position), ({}, None))
 
+    def test_local_clock_slightly_behind_server(self):
+        """พบตอนรันจริง: เครื่องช้ากว่า Server 0.3 วินาที แท่งใหม่จึงมาก่อนเวลา T ของเครื่อง"""
+        cfg, fake = self.scenario()
+        fake.clock = lambda: fake.now - 1.4  # แท่ง T มาถึงตอนเครื่องแสดง T − 0.4
+        r = self.runner(cfg, fake)
+        self.play(r, fake, START + 45 * DAY)
+        status = {v["status"] for v in r.state.d["signals"].values()}
+        self.assertIn("OPENED", status)
+        self.assertNotIn("OTHER", status)
+
     def blocked(self, act):
         for p in self.folder.glob("state_*"):
             p.unlink()

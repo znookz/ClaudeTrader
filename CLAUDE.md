@@ -4,7 +4,7 @@ Multi-agent trading team. Workspace for data, strategies, backtests and the exec
 
 ## Scope (current)
 - Market: gold (primary), EURUSD (control instrument). Forex/CFD via MT5. Broker symbols are `XAUUSDm` / `EURUSDm` (Exness demo, server time UTC); skills say XAUUSD for the instrument, config uses the broker names.
-- Style: Day trading (user decision 2026-12-20): H1 = direction, M15 = signal, flat by 20:45 UTC. Swing (D1/H4) was tested first and is still supported by the tools. Twenty-five strategy variants have been tested on the gold history; none is supported; trial 25 `structure_break_open` is inconclusive although the tool reports `CRITERIA_MET` (see `llm-docs/lessons.md`).
+- Style: Day trading (user decision 2026-12-20): H1 = direction, M15 = signal, flat by 20:45 UTC. Swing (D1/H4) was tested first and is still supported by the tools. Twenty-six strategy variants have been tested on the gold history; none is supported; trial 25 `structure_break_open` is inconclusive although the tool reports `CRITERIA_MET` (see `llm-docs/lessons.md`).
 - Language: Python.
 - Mode: demo / paper only. Live trading requires an explicit user instruction in chat.
 - **Status (2026-12-20): monitor mode.** Strategy search is paused by the user; no orders. Use the daily briefing without `--strategy`. Resume strategy work only with a new hypothesis or longer data, with a pre-registered spec (each new try counts toward the multiple-testing tally in `llm-docs/lessons.md`).
@@ -25,7 +25,7 @@ Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
 | journal-reporter | Daily report (Thai): trades opened, P/L, reason for each entry |
 
 ## Hard Rules
-- The bot never sends an order without a risk-manager approval (`tools.risk.manager.evaluate`). Limits are in `config/risk.toml`; only the user changes them.
+- The bot never sends an order without a risk-manager approval (`tools.risk.manager.evaluate`). Limits are in `config/risk.toml`; only the user changes them. Exception approved by the user (2026-12-22): `handbook_bot/` uses only the risk rules of the handbook (`config/handbook_bot.toml`).
 - Default execution mode is paper/demo. Never switch to live on your own.
 - No hardcoded limits, symbols or timeframes in code; read them from `config/`.
 - Secrets (API keys, account numbers) live only in `.env`. Never print or commit them.
@@ -43,6 +43,7 @@ Routing, the path from strategy idea to demo bot, and hard stops: skill `team-wo
 - `strategies/` strategy code and specs
 - `backtests/` backtest code and reports
 - `bot/` execution bot
+- `handbook_bot/` separate bot for the handbook rules (dry_run/demo only; see `llm-docs/handbook-bot-schema.md`)
 - `journal/` trade logs and reviews
 - `config/` risk limits, symbols, timeframes
 - `llm-docs/` LLM-facing reference (English, must start with a `trigger:` line)

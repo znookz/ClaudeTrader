@@ -99,7 +99,8 @@ class Runner:
 
     # ---------- Gate (เรียกจาก Engine) ----------
     def fresh(self, t: int) -> bool:
-        return 0 <= self.server_now() - t <= self.cfg["run"]["max_entry_delay_seconds"]
+        """ไม่ตรวจขอบล่าง: แท่งถัดไปเปิดแล้วแปลว่าถึงเวลา t แน่นอน แม้นาฬิกาเครื่องช้ากว่า Server เล็กน้อย"""
+        return self.server_now() - t <= self.cfg["run"]["max_entry_delay_seconds"]
 
     def position_open(self) -> bool:
         k = str(self.t)
