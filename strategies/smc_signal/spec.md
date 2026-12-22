@@ -1,6 +1,6 @@
 # smc_signal - trend + RSI + (CHoCH/Order Block or FVG) signal program (trial 16)
 
-Status: **SPEC ONLY, not yet run** (written 2026-12-22, before any run). Definitions are Claude's; not tuned afterwards.
+Status: **FAILED in-sample (2026-12-22); running on demo by user decision for data collection only.** Spec and criteria committed (`8057421`) before the run; holdout never opened. Definitions are Claude's; not tuned afterwards.
 
 ## Why this exists
 The user asked for a program that "looks at the trend, the RSI, CHoCH+OB and FVG and trades whenever there is a signal", like a signal-service. This spec turns that into fixed numbers. It is a **union of two setups that already failed on their own** (`smc_choch_ob`: 19 trades, PF 0.54 on 2 years; `smc_fvg`: PF 0.77 and gross -16R on 4.2 years) plus two filters. The expectation is therefore failure; it is run because the user wants a forward test on demo, and the backtest says what to expect.
@@ -31,3 +31,22 @@ Any criterion above failing, or random entries with the same stops, targets and 
 
 ## Selection note (data-snooping)
 Trial 16 on the same gold history (15 variants tried before it, none passed). The 2022-2024 part of the data was first seen on 2026-12-22, but both components were chosen after earlier looks at 2024-2026 data, so this is not a clean out-of-sample test. Demo trading of this strategy (user decision) is data collection only, not a claim of edge.
+
+## Result (in-sample, XAUUSDm M15, 2022-09-27 to 2025-09-15; news calendar and random baseline applied; holdout untouched)
+| Item | Value |
+|---|---|
+| Trades / win rate | 308 / 30.5% |
+| Net R / per trade | **-64.1R / -0.208R** |
+| Gross R / avg cost | -19.5R / 0.145R |
+| Profit factor / at 2x costs | 0.713 / 0.451 |
+| Max drawdown | 52.9% (limit 10%) |
+| Profitable time slices | 20% (needs 60%) |
+| Parameter variants positive | 0% (needs 60%) |
+| Random baseline | **p = 0.563** (random mean -0.198R) |
+| EURUSDm control PF | 0.753 |
+| Side check | BUY -46.1R (195), SELL -17.9R (113): both negative |
+| By setup | FVG 274 trades -47.2R; CHoCH+OB 29 trades -17.6R; both agreeing 5 trades +0.7R |
+
+- **Failed** every criterion except the trade count. Its expectancy (-0.208R) equals that of random entries with the same stops, targets and costs (-0.198R): the signals add nothing over chance, and the loss is the cost of trading (about -0.15R per trade) plus a gross result below zero.
+- The trend and RSI gates did not rescue either setup (FVG alone on the same data: PF 0.77, -0.16R per trade).
+- No rescue variants. The demo run (config `[run].strategy = "smc_signal"`) is data collection at the user's request, with the backtest gate overridden as for `smc_fvg`; the risk manager's limits (10% drawdown stop, daily/weekly loss, consecutive losses) still apply, and the expected result is a loss of about 0.2R per trade.
