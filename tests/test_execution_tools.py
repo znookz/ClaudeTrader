@@ -674,8 +674,11 @@ class NewsTradingTest(BotTestCase):
     def test_other_strategies_do_not_get_the_exemption(self):
         self.assertEqual(self.entry(100, params=INTRADAY_PARAMS), [])
 
-    def test_shipped_default_is_off(self):
-        self.assertFalse(EXEC["news_trading"]["allow_post_release_entry"])
+    def test_missing_setting_means_blocked(self):
+        self.write_events([{"name": "CPI", "impact": "high", "time_utc": (NOW - timedelta(minutes=30)).isoformat()}])
+        cfg = {k: v for k, v in EXEC.items() if k != "news_trading"}
+        bot.run_step(self.named("news", stub_strategy(enter_long=True), self.NEWS_PARAMS, cfg), NOW)
+        self.assertEqual(self.broker.orders, [])
 
 
 class ReconnectTests(unittest.TestCase):

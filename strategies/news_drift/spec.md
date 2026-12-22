@@ -24,7 +24,7 @@ After a high-impact US release the first 30 minutes show which way the surprise 
 The fade (opposite direction) and the split per event type are descriptive only. No rescue variant; holdout stays closed unless all pass.
 
 ## Demo
-The user asked on 2026-12-22 to run news trading next to the other strategies on demo for real-use testing, whatever the backtest says. Entries lie inside the risk manager's 4-hour post-release blackout (`config/events.toml`), so they are rejected unless the user sets `config/execution.toml [news_trading] allow_post_release_entry = true`.
+The user asked on 2026-12-22 to run news trading next to the other strategies on demo for real-use testing, whatever the backtest says. Entries lie inside the risk manager's 4-hour post-release blackout (`config/events.toml`), so they are rejected unless the user sets `config/execution.toml [news_trading] allow_post_release_entry = true`. The user turned it on in chat on 2026-12-22 (demo).
 
 ## Selection note
 Trial 22 on the same gold history (21 variants tried, none passed).
