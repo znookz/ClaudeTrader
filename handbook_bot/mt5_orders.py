@@ -19,6 +19,7 @@ class DemoOrders:
 
     def _send(self, req: dict):
         self._require_demo()
+        self.c.check_account()
         res = self.mt5.order_send(req)
         self.log("order_send", request={k: v for k, v in req.items()}, retcode=getattr(res, "retcode", None),
                  price=getattr(res, "price", None), comment=getattr(res, "comment", None), error=None if res else str(self.mt5.last_error()))
@@ -93,6 +94,7 @@ class DemoOrders:
         day0 = now // DAY * DAY
         deals = self._deals(day0 - 7 * DAY, now)
         balance = self.c.account().balance
+        self.c.check_account()
         led = Ledger(balance, now // DAY, balance - sum(self._net(d) for d in deals if d.time >= day0))
         mine = [d for d in deals if d.magic == self.c.magic and d.symbol == self.c.symbol]
         led.opened = sum(1 for d in mine if d.entry == self.mt5.DEAL_ENTRY_IN and d.time >= day0)

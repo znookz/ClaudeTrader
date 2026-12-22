@@ -1,6 +1,7 @@
 """ชั้นบาง ๆ ที่คุยกับ MT5: อ่านข้อมูล ตรวจสิทธิ์ และ order_check เท่านั้น
 
 การส่งออเดอร์อยู่ใน mt5_orders.py ซึ่งโหลดเฉพาะโหมด demo · ชื่อฟังก์ชัน/ค่าคงที่ตรวจกับแพ็กเกจ 5.0.6231 แล้ว"""
+import hashlib
 import time
 from dataclasses import dataclass
 
@@ -16,6 +17,10 @@ class MT5Error(RuntimeError):
     pass
 
 
+class AccountChanged(MT5Error):
+    """MT5 login อยู่กับบัญชีอื่นที่ไม่ใช่บัญชีที่บอทล็อกไว้"""
+
+
 @dataclass
 class Tick:
     quote: Quote
@@ -29,6 +34,7 @@ class MT5Client:
         self.mt5, self.cfg, self.clock = mt5, cfg, clock
         self.symbol, self.magic = cfg["run"]["symbol"], cfg["run"]["magic"]
         self.point = self.tick_size = 0.0
+        self.locked: str | None = None  # รหัสย่อของบัญชีที่บอทผูกไว้
 
     # ---------- เชื่อมต่อ ----------
     def connect(self) -> None:
@@ -36,6 +42,7 @@ class MT5Client:
         m = self.mt5
         if not m.initialize():
             raise MT5Error(f"ต่อ MT5 ไม่ได้: {m.last_error()}")
+        self.check_account()  # ก่อนอ่านค่าสัญญา: บัญชีอื่นอาจมีค่าไม่เท่ากัน
         for name in ("H4", "H1", "M15", "M5"):
             if not hasattr(m, f"TIMEFRAME_{name}"):
                 raise MT5Error(f"แพ็กเกจไม่มี TIMEFRAME_{name}")
@@ -61,6 +68,15 @@ class MT5Client:
 
     def account(self):
         return self._need(self.mt5.account_info(), "account_info")
+
+    def account_key(self) -> str:
+        """รหัสย่อของ (Server, เลขบัญชี) ใช้เทียบเท่านั้น เลขบัญชีจริงไม่ถูกเขียนลงไฟล์"""
+        a = self.account()
+        return hashlib.sha256(f"{a.server}|{a.login}".encode()).hexdigest()[:16]
+
+    def check_account(self) -> None:
+        if self.locked and self.account_key() != self.locked:
+            raise AccountChanged("บัญชีใน MT5 ไม่ใช่บัญชีที่บอทล็อกไว้ บอทจะไม่ทำอะไรจนกว่าจะสลับกลับ")
 
     def is_demo(self) -> bool:
         const = getattr(self.mt5, "ACCOUNT_TRADE_MODE_DEMO", None)
@@ -128,4 +144,6 @@ class MT5Client:
         return [] if res.retcode == 0 else [f"SYS:order_check retcode {res.retcode} {res.comment}"]
 
     def positions(self) -> list:
-        return [x for x in self._need(self.mt5.positions_get(symbol=self.symbol), "positions_get") if x.magic == self.magic]
+        found = self._need(self.mt5.positions_get(symbol=self.symbol), "positions_get")
+        self.check_account()  # หลังอ่าน: รายการว่างของบัญชีอื่นต้องไม่ถูกตีความว่า position ปิดแล้ว
+        return [x for x in found if x.magic == self.magic]

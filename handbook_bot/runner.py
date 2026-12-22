@@ -19,7 +19,7 @@ from .data import TIMEFRAMES, to_bars
 from .engine import FAIL_OTHER, OPENED, Engine, Outcome, Signal
 from .feed import Feeder
 from .journal import Journal
-from .mt5_adapter import MT5Client, MT5Error
+from .mt5_adapter import AccountChanged, MT5Client, MT5Error
 from .news import load_news
 from .paper import PaperBook, Position, Trade
 from .risk import DAY, Ledger, OrderPlan, Policy, decide
@@ -63,7 +63,15 @@ class Runner:
 
     # ---------- เริ่มโปรแกรม ----------
     def start(self) -> None:
-        self.c.connect()
+        self.c.locked = self.state.d.get("account")
+        try:
+            self.c.connect()
+        except AccountChanged:
+            raise AccountChanged(f"บัญชีใน MT5 ไม่ใช่บัญชีที่บอทเริ่มไว้ → ไม่เริ่มทำงาน · สลับกลับไปบัญชีเดิม "
+                                 f"หรือถ้าตั้งใจเปลี่ยนบัญชีและไม่มีออเดอร์ค้าง ให้ลบ {self.state.path.name} ก่อน") from None
+        self.c.locked = self.c.locked or self.c.account_key()
+        if not self.read_only:
+            self.state.d["account"] = self.c.locked
         self.spec = self.c.read_spec()
         self.rules = rules_from(self.cfg, self.spec.tick_size)
         self.policy = Policy.from_config(self.cfg, self.rules, self.spec.tick_size)
@@ -109,7 +117,11 @@ class Runner:
             return self.state.d["p3"][k]
         if not self.fresh(self.t):
             return False  # สัญญาณที่พลาดไป try_open จะตอบว่าไม่เข้า
-        v = self.book.position is not None if self.mode == "dry_run" else bool(self.c.positions())
+        try:
+            v = self.book.position is not None if self.mode == "dry_run" else bool(self.c.positions())
+        except MT5Error as e:  # ห้ามหลุดออกไปกลางแท่ง: Engine รับแท่งนี้ไปแล้ว · try_open จะปฏิเสธแทน
+            self.gate_error = str(e)
+            return False
         self.state.d["p3"][k] = v
         return v
 
@@ -120,7 +132,7 @@ class Runner:
         if not self.fresh(sig.t):
             return Outcome(FAIL_OTHER, ["SYS:สัญญาณผ่านไปแล้วขณะโปรแกรมไม่ได้ทำงาน"])
         try:
-            out = self._open(sig)
+            out = Outcome(FAIL_OTHER, [f"SYS:{self.gate_error}"]) if self.gate_error else self._open(sig)
         except Exception as e:  # สถานะไม่ชัดเจน → หยุดเปิดออเดอร์ ไม่เดาต่อ
             self.halt(f"ผิดพลาดระหว่างเปิดออเดอร์: {e}")
             out = Outcome(FAIL_OTHER, ["SYS:ผิดพลาดระหว่างเปิดออเดอร์"], str(e))
@@ -212,13 +224,14 @@ class Runner:
         if self.last_t >= 0 and int(head[-1]["time"]) <= self.last_t + self.sec:
             return 0
         bars = self._history()
+        self.c.check_account()  # แท่งต้องมาจากบัญชีที่ล็อกไว้
         new = [b for b in bars[self.base] if b.t > self.last_t]
         self.gap = self._find_gap(bars[self.base][-100:])
         if self.gap and not self.replaying:
             self.journal.log("gap", near=self.gap)
         step = self.feeder.step_m5 if self.base == "M5" else self.feeder.step_m15
         for b in new:
-            self.t = b.t + self.sec
+            self.t, self.gate_error = b.t + self.sec, None
             if self.mode == "dry_run" and b.t >= self.state.d["paper_t"]:
                 self._paper_bar(b)
             step(bars, b, self)
@@ -297,6 +310,7 @@ class Runner:
     def poll(self) -> None:
         if not self.c.alive():
             raise MT5Error("การเชื่อมต่อหลุด")
+        self.c.check_account()
         if self.mode == "demo":
             self.sync_position()
         self.process_new_bars()
@@ -321,8 +335,12 @@ def main() -> int:
     if a.clear_halt:
         run.state.d["halt"] = None
         run.state.save()
-    run.start()
-    print(f"handbook_bot โหมด {run.mode} · {run.c.symbol} · ป้อนแท่งย้อนหลังแล้ว {run.engine.views[1].m15.i + 1} แท่ง")
+    try:
+        run.start()
+    except MT5Error as e:
+        print(f"!! {e}")
+        return 1
+    print(f"handbook_bot โหมด {run.mode} · {run.c.symbol} · ป้อนแท่งย้อนหลังแล้ว {run.engine.views[1].m15.i + 1} แท่ง · ล็อกบัญชี ***{str(run.c.account().login)[-3:]}")
     if run.state.d["halt"]:
         print(f"!! หยุดเปิดออเดอร์ค้างอยู่: {run.state.d['halt']}")
     miss = load_news(cfg, run.offset).missing(int(run.server_now()))

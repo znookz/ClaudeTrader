@@ -25,6 +25,7 @@ class FakeMT5:
         self.server_shift = 0.0
         self.base = "M15"
         self.ticket = 100
+        self.login = 12345678
 
     def clock(self):
         return self.now
@@ -49,7 +50,7 @@ class FakeMT5:
         return NS(connected=self.connected, trade_allowed=self.trade_allowed, tradeapi_disabled=False, maxbars=100000)
 
     def account_info(self):
-        return NS(login=12345678, balance=self.balance, trade_mode=self.trade_mode, trade_allowed=True, trade_expert=True, margin_mode=2)
+        return NS(login=self.login, server="Fake-Demo", balance=self.balance, trade_mode=self.trade_mode, trade_allowed=True, trade_expert=True, margin_mode=2)
 
     def copy_rates_from_pos(self, _, tf, start, count):
         n = bisect_right(self.times[tf], self.now)

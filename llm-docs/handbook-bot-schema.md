@@ -15,7 +15,7 @@ Backtest and live use the same engine, `decide()` and feeder. Do not add a rule 
 
 ## Runtime files (`journal/handbook_bot/`, not committed)
 - `decisions.jsonl`: `event` = start | bar | signal | order_send | halt | gap | error | alert. `bar`: `t` (close, epoch UTC), `H4`/`H1`/`M15` trend, `zones[]`, `plans[]`, `events[]`. `signal`: `setup`, `dir`, `status` (OPENED | G4 | G8 | OTHER), `codes`.
-- `state_<mode>.json`: `start_t` (replay start), `signals` (recorded outcomes by key), `p3`, `position`, `ledger`, `halt`. A restart replays bars from `start_t` using the recorded outcomes. Changing rule parameters requires a new state file.
+- `state_<mode>.json`: `start_t` (replay start), `signals` (recorded outcomes by key), `p3`, `position`, `ledger`, `halt`, `account` (hash of server and login; the bot refuses to act on any other account, `AccountChanged`). A restart replays bars from `start_t` using the recorded outcomes. Changing rule parameters requires a new state file.
 - `STOP` blocks new orders; `--clear-halt` clears a recorded anomaly.
 
 ## Checks after a change

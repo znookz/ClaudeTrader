@@ -10,7 +10,7 @@ from pathlib import Path
 from handbook_bot import config, runner
 from handbook_bot.backtest import run
 from handbook_bot.detectors import Bar
-from handbook_bot.mt5_adapter import MT5Client, MT5Error
+from handbook_bot.mt5_adapter import AccountChanged, MT5Client, MT5Error
 from handbook_bot.risk import DAY
 
 from .fake_mt5 import TF, FakeMT5
@@ -209,6 +209,73 @@ class TestDemo(Base):
                 r.poll()
         self.assertTrue(fake.sent)
         return r, fake
+
+    def test_account_switch_pauses_and_resumes(self):
+        r, fake = self.first_order()
+        before, last_t, held = copy.deepcopy(r.state.d), r.last_t, fake.pos
+        fake.login, fake.pos = 555, []  # บัญชีอื่น: ไม่มี position ของบอท
+        for _ in range(3):
+            fake.now += 900
+            with self.assertRaises(AccountChanged):
+                r.poll()
+        with self.assertRaises(AccountChanged):
+            r.c.connect()
+        self.assertEqual((r.state.d, r.last_t, len(fake.sent)), (before, last_t, 1))
+        fake.login, fake.pos = 12345678, held
+        r.c.connect()
+        with contextlib.redirect_stdout(io.StringIO()):
+            r.poll()
+        self.assertGreater(r.last_t, last_t)
+        self.assertIsNone(r.state.d["halt"])
+        self.assertIsNotNone(r.state.d["position"])
+
+    def test_account_switch_during_signal_sends_nothing(self):
+        """สลับบัญชีหลังตรวจต้นรอบแล้ว: ทั้งตอนอ่าน position และวินาทีสุดท้ายก่อนส่ง"""
+        for where in ("positions_get", "order_check"):
+            for p in self.folder.glob("state_*"):
+                p.unlink()
+            r, fake = self.start()
+            orig, armed = getattr(fake, where), []
+
+            def switch(*a, _orig=orig, _fake=fake, _r=r, _armed=armed, **k):
+                if where == "order_check" or _r.in_bar:
+                    _fake.login = 555
+                    _armed.append(1)
+                return _orig(*a, **k)
+
+            step = r.feeder.step_m15
+            r.in_bar = False
+
+            def in_step(*a, _r=r, _step=step):
+                _r.in_bar = True
+                try:
+                    _step(*a)
+                finally:
+                    _r.in_bar = False
+
+            r.feeder.step_m15 = in_step
+            setattr(fake, where, switch)
+            with contextlib.redirect_stdout(io.StringIO()):
+                while not armed and fake.now < START + 55 * DAY:
+                    fake.now += 900
+                    r.poll()
+            self.assertTrue(armed, where)
+            self.assertEqual(fake.sent, [], where)
+            self.assertEqual([v["status"] for v in r.state.d["signals"].values()][-1], "OTHER")
+            fake.login = 12345678  # กลับมาแล้วต้องเดินต่อได้ ไม่พังเพราะแท่งค้าง
+            setattr(fake, where, orig)
+            fake.now += 900
+            with contextlib.redirect_stdout(io.StringIO()):
+                r.poll()
+
+    def test_start_on_other_account_refused(self):
+        r, fake = self.start()
+        saved = r.state.path.read_text(encoding="utf-8")
+        self.assertNotIn("12345678", saved)
+        fake.login = 555
+        with self.assertRaises(AccountChanged):
+            self.runner(self.cfg("demo"), fake)
+        self.assertEqual(r.state.path.read_text(encoding="utf-8"), saved)
 
     def test_once_is_read_only(self):
         r, fake = self.first_order()  # หาเวลาที่มีสัญญาณ แล้วเริ่มใหม่ ณ เวลานั้นด้วยสถานะว่าง
