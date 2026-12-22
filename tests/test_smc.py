@@ -276,6 +276,88 @@ class SwingBreakTest(unittest.TestCase):
         self.assertEqual(check_no_lookahead(module.generate_signals, h1_for(m15), m15, params, 1, 0.25), [])
 
 
+class SwingBreakSdTest(unittest.TestCase):
+    PARAMS = {**load_params("swing_break_sd"), "htf_trend": False, "swing_window": 2, "max_stop_atr": 100.0}
+
+    def path(self):
+        """平らな base → 強い上昇 impulse（demand = 99.7〜100.3）→ 上昇して高値 106 → 押し → 106 を上抜ける。"""
+        rows = [
+            (100.0, 100.3, 99.7, 100.0), (100.0, 100.3, 99.7, 100.0),
+            (100.0, 103.0, 99.9, 102.8),                                   # impulse
+            (102.8, 104.0, 102.5, 103.8), (103.8, 104.5, 103.5, 104.4), (104.4, 106.0, 104.2, 105.8),
+            (105.8, 105.9, 104.8, 105.0), (105.0, 105.2, 104.3, 104.5), (104.5, 104.7, 103.9, 104.0),
+            (104.0, 104.6, 103.9, 104.4), (104.4, 106.5, 104.3, 106.4),    # 106 を終値で上抜け
+            (106.4, 106.6, 106.0, 106.5),
+        ]
+        return candles(rows)
+
+    def test_detect_demand_zone_from_base_before_bullish_impulse(self):
+        from tools.strategy.swing_break_sd import DEMAND, SUPPLY, detect_zone
+        m15 = self.path()
+        o, h, l, c = (m15[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+        zone = detect_zone(o, h, l, c, 0.6, 22, self.PARAMS)
+        self.assertEqual(zone[0], DEMAND)
+        self.assertAlmostEqual(zone[1], 99.7)
+        self.assertAlmostEqual(zone[2], 100.3)
+        self.assertIsNone(detect_zone(o, h, l, c, 0.6, 21, self.PARAMS))      # impulse ではない足
+        self.assertEqual(detect_zone(o, h, -l + 300, c, 0.6, 22, self.PARAMS)[0], DEMAND)  # 種類は足の向きで決まる
+        o2, c2 = o.copy(), c.copy()
+        o2[22], c2[22] = c[22], o[22]                                            # 陰線の impulse は supply
+        self.assertEqual(detect_zone(o2, h, l, c2, 0.6, 22, self.PARAMS)[0], SUPPLY)
+
+    def test_nearest_zone_picks_closest_on_the_correct_side(self):
+        from tools.strategy.swing_break_sd import DEMAND, SUPPLY, nearest_zone
+        zones = [{"kind": DEMAND, "low": 90, "high": 92, "t": 0}, {"kind": DEMAND, "low": 95, "high": 97, "t": 1},
+                 {"kind": DEMAND, "low": 104, "high": 106, "t": 2}, {"kind": SUPPLY, "low": 110, "high": 112, "t": 3},
+                 {"kind": SUPPLY, "low": 120, "high": 122, "t": 4}, {"kind": SUPPLY, "low": 98, "high": 99, "t": 5}]
+        self.assertEqual(nearest_zone(zones, DEMAND, 103)["low"], 95)     # 価格より完全に下の demand だけ
+        self.assertEqual(nearest_zone(zones, SUPPLY, 103)["low"], 110)    # 価格より完全に上の supply だけ
+        self.assertIsNone(nearest_zone(zones, DEMAND, 80))
+
+    def test_break_uses_demand_zone_for_stop_and_capped_target(self):
+        from tools.strategy.swing_break_sd import generate_swing_break_sd_signals
+        m15 = self.path()
+        diag = {}
+        out = generate_swing_break_sd_signals(h1_for(m15), m15, self.PARAMS, diag)
+        self.assertEqual(validate_signals(out, m15), [])
+        longs = np.flatnonzero(out["enter_long"].to_numpy())
+        self.assertEqual(len(longs), 1, diag)
+        t = longs[0]
+        # 最も近い demand は、ブレイク足自身が impulse となって作る直前の base（103.9 付近）。SL はその下（spec どおり）
+        self.assertLess(out["stop_price"].iloc[t], 103.9)
+        self.assertGreater(out["stop_price"].iloc[t], 99.7)
+        self.assertAlmostEqual(out["take_profit_distance"].iloc[t], 3.0 * out["stop_distance"].iloc[t])  # supply なし = max_rr
+        self.assertIn("demand", out["entry_reason"].iloc[t])
+
+    def test_supply_zone_above_limits_the_target(self):
+        from tools.strategy.swing_break_sd import generate_swing_break_sd_signals
+        base = self.path()
+        # 先頭に「平らな base → 強い陰線 impulse」を足して、価格の上（109.7〜110.3）に supply を作る
+        top = candles([(110.0, 110.3, 109.7, 110.0)] * 3 + [(110.0, 110.1, 99.0, 99.2)])   # base は 3 本（base_max_bars）
+        m15 = pd.concat([top, base], ignore_index=True)   # top は ATR が定まる導入部つき（ATR が NaN の足では zone を作らない）
+        m15["time"] = pd.date_range("2024-01-10 00:00", periods=len(m15), freq="15min", tz="UTC")
+        out = generate_swing_break_sd_signals(h1_for(m15), m15, {**self.PARAMS, "max_rr": 50.0})
+        longs = np.flatnonzero(out["enter_long"].to_numpy())
+        self.assertEqual(len(longs), 1)
+        t = longs[0]
+        close_t = m15["close"].iloc[t]
+        self.assertLess(close_t + out["take_profit_distance"].iloc[t], 109.7)    # 目標は supply の手前
+        self.assertIn("supply", out["entry_reason"].iloc[t])
+
+    def test_no_zone_means_no_trade(self):
+        from tools.strategy.swing_break_sd import generate_swing_break_sd_signals
+        diag = {}
+        m15 = zigzag([(0, 100), (6, 112), (12, 106), (18, 120), (24, 121)])
+        out = generate_swing_break_sd_signals(h1_for(m15), m15, {**self.PARAMS, "impulse_body_atr": 1000.0}, diag)
+        self.assertFalse(out["enter_long"].any())
+
+    def test_no_lookahead(self):
+        module = load_strategy("swing_break_sd")
+        params = {**load_params("swing_break_sd"), "htf_trend": False, "swing_window": 2, "max_stop_atr": 100.0}
+        m15 = self.path()
+        self.assertEqual(check_no_lookahead(module.generate_signals, h1_for(m15), m15, params, 1, 0.25), [])
+
+
 class AllDayVariantTest(unittest.TestCase):
     def test_only_session_start_differs_from_smc_fvg(self):
         base, variant = load_params("smc_fvg"), load_params("smc_fvg_allday")
