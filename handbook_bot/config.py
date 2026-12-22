@@ -27,6 +27,7 @@ class Rules:
     enabled_setups: tuple[int, ...] = (1, 2, 3, 4, 5)
     n17: str = "zone"
     tp_rr: Decimal | None = None  # None = TP ตามตำรา · มีค่า = TP ห่างจาก Entry เป็นกี่เท่าของความเสี่ยง (ไม่ใช่กฎของตำรา)
+    break_swing_n: int = 1  # Setup 7: จำนวนแท่งซ้าย/ขวาของ Swing
     gap_direction: str = "h4h1"  # Setup 6: "h4h1" | "h4" | "h4_bos" | "any"
 
 
@@ -57,6 +58,7 @@ def rules_from(cfg: dict, tick_size: float) -> Rules:
         level_lookback=r["level_lookback"], h1_lookback=r["h1_lookback"], m5_mode=r["m5_mode"],
         enabled_setups=tuple(r["enabled_setups"]), n17=r["n17"],
         tp_rr=Decimal(str(r["tp_rr"])) if "tp_rr" in r else None, gap_direction=r.get("gap_direction", "h4h1"),
+        break_swing_n=r.get("break_swing_n", 1),
     )
 
 

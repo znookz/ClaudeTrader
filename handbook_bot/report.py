@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 
 from .config import ROOT
 
-NAMES = {1: "1 Buy", 2: "2 Sell", 3: "3 Breakout", 4: "4 Retest", 5: "5 Reversal", 6: "6 FVG"}
-KINDS = {"a": "D9(ก)", "b": "D9(ข)", "fvg": "D10 FVG", "level": "ระดับ", "gap": "FVG ใด ๆ"}
+NAMES = {1: "1 Buy", 2: "2 Sell", 3: "3 Breakout", 4: "4 Retest", 5: "5 Reversal", 6: "6 FVG", 7: "7 ปิดทะลุ Swing"}
+KINDS = {"a": "D9(ก)", "b": "D9(ข)", "fvg": "D10 FVG", "level": "ระดับ", "gap": "FVG ใด ๆ", "break": "Swing"}
 SMALL_SAMPLE = 30
 
 

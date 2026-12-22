@@ -95,5 +95,44 @@ class TestGapSetup(unittest.TestCase):
             self.assertEqual(sorted(got), sorted(first.items()))
 
 
+class TestBreakSetup(unittest.TestCase):
+    # แท่ง M15 จริง 19:30-21:00 เวลาไทย 2026-12-22 จากรูปที่ผู้ใช้ส่ง
+    PICTURE = [(3587.93, 3588.80, 3579.55, 3583.02), (3582.97, 3584.44, 3571.88, 3571.99), (3572.06, 3577.97, 3567.73, 3575.26),
+               (3575.22, 3586.77, 3572.88, 3581.82), (3581.61, 3583.85, 3575.00, 3580.71), (3580.50, 3586.78, 3578.30, 3585.51),
+               (3585.46, 3593.10, 3584.03, 3591.62)]
+
+    def rig(self, d=0):
+        return Rig(h4=-1, h1=-1, gate=Gate(FAIL_G4), enabled_setups=(7,), tp_rr=RR)
+
+    def test_enters_at_the_bar_the_user_marked(self):
+        r = self.rig().push(*self.PICTURE)
+        self.assertEqual([(s.setup, s.dir, s.t, s.sl_ref) for s in r.signals], [(7, 1, T0 + 7 * M15, tk(3567.73))])
+
+    def test_second_close_above_same_high_is_not_a_signal(self):
+        r = self.rig().push(*self.PICTURE, (3591.6, 3592.0, 3586.0, 3586.5), (3586.5, 3592.9, 3586.2, 3592.5))
+        self.assertEqual(len(r.signals), 1)
+
+    def test_matches_direct_definition(self):
+        rnd, p, q = random.Random(9), 200000, []
+        for _ in range(4000):
+            o = p + rnd.randint(-5, 5)
+            p = o + rnd.randint(-150, 150)
+            q.append((o, max(o, p) + rnd.randint(0, 60), min(o, p) - rnd.randint(0, 60), p))
+        r = self.rig().push(*[tuple(x / 100 for x in b) for b in q])
+        want = []
+        for d in (1, -1):
+            b = q if d > 0 else [(-o, -lo, -h, -c) for o, h, lo, c in q]
+            for i in range(3, len(b)):
+                hs = [j for j in range(max(1, i - 200), i) if b[j][1] > max(b[j - 1][1], b[j + 1][1]) and j + 1 <= i]
+                ls = [j for j in range(max(1, i - 200), i) if b[j][2] < min(b[j - 1][2], b[j + 1][2]) and j + 1 <= i]
+                if not hs or not ls or ls[-1] >= hs[-1]:
+                    continue
+                o, h, lo, c = b[i]
+                if c > b[hs[-1]][1] and all(x[3] <= b[hs[-1]][1] for x in b[hs[-1]:i]) and c > o and (c - o) >= 0.5 * (h - lo):
+                    want.append((T0 + (i + 1) * M15, d, min(x[2] for x in b[ls[-1]:i + 1])))
+        self.assertGreater(len(want), 100)
+        self.assertEqual(sorted((s.t, s.dir, s.sl_ref) for s in r.signals), sorted(want))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,7 @@ from .detectors import UP, Bar, Series, Swing, Zone, d5_sweep, d6_fvg, d7_confir
 M5, M15, H1, H4 = 300, 900, 3600, 14400
 BREAKOUT, RETEST, REVERSAL = 3, 4, 5
 GAP = 6  # ไม่ใช่กฎของตำรา: ราคากลับเข้า FVG ใด ๆ ของ M15 แล้วมีแท่งยืนยัน (ใช้ V5–V6 ของตำราเป็นแบบ)
+BREAK = 7  # ไม่ใช่กฎของตำรา: ปิดทะลุยอดแรกหลัง Swing Low (จากรูปของผู้ใช้ 2026-12-22)
 ZONE_ORDER = {"a": 0, "b": 1, "fvg": 2}  # B2/S2
 
 OPENED, FAIL_G4, FAIL_G8, FAIL_OTHER = "OPENED", "G4", "G8", "OTHER"
@@ -128,6 +129,7 @@ class View:
         self.reversals: list[ReversalPlan] = []
         self.gaps: list[GapPlan] = []
         self.h4_bos = 0
+        self.brk = Series(rules.break_swing_n, M15)  # Swing ของ Setup 7 เท่านั้น
         self.h1_break = False  # ยกเลิก (ข): H1 ปิดต่ำกว่า Swing Low ล่าสุดของ H1
         self._log = log
         self.now = 0
@@ -250,6 +252,8 @@ class View:
         self._start_reversal(b)
         if GAP in self.r.enabled_setups:
             self._gaps(b, out)
+        if BREAK in self.r.enabled_setups:
+            self._break(b, out)
         if new_fvg:  # โซนใหม่ใช้ได้ตั้งแต่แท่งถัดไป
             self._set_zone("FVG", new_fvg)
         self.h1_break = False
@@ -402,6 +406,17 @@ class View:
         """h4h1 = ตารางของตำรา · h4 = D2 ของ H4 · h4_bos = ฝั่งที่ H4 ปิดทะลุ Swing ล่าสุด (มีทิศเสมอ) · any = ไม่กรอง"""
         return {"h4h1": self.dir_trend, "h4": self.h4.trend() == UP, "h4_bos": self.h4_bos == UP, "any": True}[self.r.gap_direction]
 
+    def _break(self, b: Bar, out: list[Candidate]) -> None:
+        """Setup 7: Swing Low → Swing High หลังจากนั้น → แท่งแรกที่ปิดเหนือ High นั้นและผ่าน D7 · SL ใต้ Swing Low"""
+        s = self.brk
+        s.push(b)
+        top = s.first_up[-1]
+        if top is None or not s.lows or s.lows[-1].idx >= top.idx or not d7_confirm(b, self.r.body_min):
+            return
+        low = s.lows[-1]
+        pid = f"BRK:{top.bar.t}"
+        out.append(Candidate(self.signal(BREAK, s.min_low(low.idx, s.i), b.c, "break", pid, self.now), None, 0))
+
     def _gaps(self, b: Bar, out: list[Candidate]) -> None:
         """Setup 6: ติดตาม FVG ล่าสุดของฝั่งนี้ · ใช้ได้ครั้งเดียว · ตรวจทิศตอนเข้าโซนและตอนยืนยัน"""
         for z in self._entered(("GAP",), b):
@@ -517,6 +532,8 @@ class View:
         if s.setup in (1, 2, REVERSAL, GAP):
             p.zone.state = "used"
             self.used_zones[p.zone.id] = status
+        elif s.setup == BREAK:
+            return  # การปิดทะลุ "ครั้งแรก" เกิดได้ครั้งเดียวต่อ Swing
         elif s.setup == BREAKOUT and status in (FAIL_G4, FAIL_G8):
             self.log("info", f"G7:Breakout ไม่เปิด ({status})", s.plan_id, "ระดับยังใช้กับ Retest ได้ 1 ครั้ง")
             self._start_retest(p)

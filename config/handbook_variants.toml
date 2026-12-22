@@ -10,3 +10,9 @@ tp_rr = 1.5
 tp_rr = 1.5
 enabled_setups = [6]
 gap_direction = "any"   # เลือกจากการนับความถี่เท่านั้น (ก่อนเห็นผลกำไรขาดทุน)
+
+# trial 29: ปิดทะลุยอดแรกหลัง Swing Low แล้วเข้าทันที (จากรูปของผู้ใช้)
+[swing_choch.rules]
+tp_rr = 1.5
+enabled_setups = [7]
+break_swing_n = 1

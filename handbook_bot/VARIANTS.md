@@ -1,4 +1,4 @@
-trigger: judging or re-running the handbook_bot variants (trials 27 and 28)
+trigger: judging or re-running the handbook_bot variants (trials 27-29)
 
 # Variants of handbook_bot
 
@@ -41,3 +41,17 @@ Secondary, no decision: 1,000 USD; zero cost. No follow-up parameter changes on 
 - Both **NOT SUPPORTED** (mean <= 0). No random baseline was run: it is only needed for a SUPPORTED reading.
 - `fvg_daily` is a clear negative (about 3 standard errors below zero, both periods, both sides) and loses even at zero cost: the entry has no edge, and trading daily only makes the loss arrive faster.
 - `tp15` fixes the frequency only from 3 to 68 orders and its result cannot be told from zero.
+
+---
+
+# Trial 29 - `swing_choch` (pre-registered 2026-12-22, before its result was seen)
+
+Origin: the user marked one bar in a chart (M15, 2026-12-22 21:00 Thai time) and asked for a buy when a bar closes above the swing high that follows a swing low. The rule is read from that picture; the real bars of the picture are a unit test. That single winning example is not evidence.
+
+Rules (buy side; sell is the mirror image):
+1. Swings on M15 with one bar on each side. The book's two bars do not recognise the user's high (a later bar was 0.01 higher).
+2. The latest confirmed swing high lies after the latest confirmed swing low.
+3. First bar that closes above that high and passes D7 (bullish, body >= 50% of the range) -> market order at the next open. If the first close fails D7 there is no entry for that high.
+4. Stop = lowest low from the swing low to the entry bar, minus 1.00 USD (plus spread for sells). Target 1.5 x risk. No trend filter: the marked trade was against H4 and H1.
+
+Everything else (filters, day rules, 1% risk, 20:45 UTC close, costs, period, decision rule including the random baseline for SUPPORTED) as in "Common" and "Pre-registered decision" above. Primary: 10,000 USD, both sides together. The buy side alone is descriptive. Related failures on the same data: `swing_break` (-45R), `structure_break` (-155R).
