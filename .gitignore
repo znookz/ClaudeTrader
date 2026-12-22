@@ -8,6 +8,8 @@ __pycache__/
 journal/risk_state.json
 journal/bot_state.json
 journal/bot_log.jsonl
+journal/bot_stdout.log
+journal/bot_stderr.log
 journal/trades.csv
 journal/HALT
 journal/reports/
