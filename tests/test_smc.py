@@ -210,6 +210,72 @@ class SignalProgramTest(unittest.TestCase):
         self.assertEqual(check_no_lookahead(module.generate_signals, h1_for(m15), m15, params, 1, 0.25), [])
 
 
+class SwingBreakTest(unittest.TestCase):
+    PARAMS = {**load_params("swing_break"), "htf_trend": False, "swing_window": 2, "max_stop_atr": 100.0}
+
+    def up_break(self):
+        # 高値 112 を作り、押して 106（安値）、その後 112 を上抜ける
+        return zigzag([(0, 100), (6, 112), (12, 106), (18, 120), (24, 121)])
+
+    def test_long_break_of_swing_high_gives_market_entry_with_swing_low_stop(self):
+        from tools.strategy.swing_break import generate_swing_break_signals
+        m15 = self.up_break()
+        diag = {}
+        out = generate_swing_break_signals(h1_for(m15), m15, self.PARAMS, diag)
+        self.assertEqual(validate_signals(out, m15), [])
+        longs = np.flatnonzero(out["enter_long"].to_numpy())
+        self.assertEqual(len(longs), 1)
+        t = longs[0]
+        self.assertGreater(m15["close"].iloc[t], 112)                      # 水平線を終値で上抜け
+        self.assertLess(m15["close"].iloc[t - 1], 113)                     # 直前の足はまだ線の下（初回の終値ブレイク）
+        self.assertLess(out["stop_price"].iloc[t], 106.0)                  # SL は押し安値の下
+        self.assertAlmostEqual(out["take_profit_distance"].iloc[t], 2.0 * out["stop_distance"].iloc[t])
+        self.assertIn("เบรก", out["entry_reason"].iloc[t])
+
+    def test_each_line_fires_only_once(self):
+        from tools.strategy.swing_break import generate_swing_break_signals
+        out = generate_swing_break_signals(h1_for(self.up_break()), self.up_break(), self.PARAMS)
+        self.assertEqual(int(out["enter_long"].sum()), 1)
+
+    def test_mirror_short_break_of_swing_low(self):
+        from tools.strategy.swing_break import generate_swing_break_signals
+        m15 = zigzag([(0, 120), (6, 108), (12, 114), (18, 100), (24, 99)])
+        out = generate_swing_break_signals(h1_for(m15), m15, self.PARAMS)
+        self.assertEqual(validate_signals(out, m15), [])
+        shorts = np.flatnonzero(out["enter_short"].to_numpy())
+        self.assertEqual(len(shorts), 1)
+        self.assertGreater(out["stop_price"].iloc[shorts[0]], 114.0)
+
+    def test_stop_outside_atr_range_is_skipped(self):
+        from tools.strategy.swing_break import generate_swing_break_signals
+        diag = {}
+        m15 = self.up_break()
+        out = generate_swing_break_signals(h1_for(m15), m15, {**self.PARAMS, "max_stop_atr": 0.5}, diag)
+        self.assertFalse(out["enter_long"].any())
+        self.assertGreaterEqual(diag["stop_out_of_range"], 1)
+
+    def test_session_gate_blocks_signals(self):
+        from tools.strategy.swing_break import generate_swing_break_signals
+        m15 = zigzag([(0, 100), (6, 112), (12, 106), (18, 120), (24, 121)], start="2024-01-10 17:00")
+        out = generate_swing_break_signals(h1_for(m15), m15, self.PARAMS)
+        self.assertFalse(out["enter_long"].any())
+
+    def test_swing_trend_up_needs_higher_highs_and_higher_lows(self):
+        from tools.strategy.swing_break import swing_trend
+        h1 = zigzag([(0, 100), (6, 110), (12, 104), (18, 118), (24, 108), (30, 126), (36, 120)])
+        up, down = swing_trend(h1, 2)
+        self.assertTrue(up[-1] and not down[-1])
+        down_h1 = zigzag([(0, 130), (6, 120), (12, 126), (18, 112), (24, 118), (30, 100), (36, 106)])
+        up2, down2 = swing_trend(down_h1, 2)
+        self.assertTrue(down2[-1] and not up2[-1])
+
+    def test_swing_is_only_used_after_confirmation_and_no_lookahead(self):
+        module = load_strategy("swing_break")
+        m15 = zigzag([(0, 100), (6, 112), (12, 106), (18, 120), (24, 121), (30, 110), (36, 119), (42, 104)])
+        params = {**load_params("swing_break"), "htf_trend": False, "swing_window": 2, "max_stop_atr": 100.0}
+        self.assertEqual(check_no_lookahead(module.generate_signals, h1_for(m15), m15, params, 1, 0.25), [])
+
+
 class AllDayVariantTest(unittest.TestCase):
     def test_only_session_start_differs_from_smc_fvg(self):
         base, variant = load_params("smc_fvg"), load_params("smc_fvg_allday")

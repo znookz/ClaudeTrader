@@ -1,0 +1,30 @@
+# swing_break: the user's own style - trend from swing structure, resistance/support lines from swing points, enter on the break. Spec: spec.md
+profile = "intraday"
+htf_trend = true
+
+# H1 trend from confirmed swing highs/lows (HH+HL = up, LH+LL = down)
+h1_swing_window = 3
+# M15 swing points used as the lines to break
+swing_window = 5
+atr_period = 14
+level_max_age_bars = 96
+break_buffer_atr = 0.1
+sl_buffer_atr = 0.1
+min_stop_atr = 1.0
+max_stop_atr = 3.0
+rr = 2.0
+sensitivity_exclude = ["h1_swing_window"]
+
+[timeframes]
+direction = "H1"
+signal = "M15"
+
+# Entries from 00:00 UTC (user wants to trade all day); flat 20:45 as always (daily break ~21-22 UTC).
+[intraday]
+session_start_utc = "00:00"
+last_entry_utc = "19:00"
+flat_time_utc = "20:45"
+news_block_before_min = 30
+news_block_after_min = 60
+news_flat_before_min = 15
+limit_penetration_spread_multiple = 0.5
