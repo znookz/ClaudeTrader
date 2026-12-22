@@ -1,4 +1,4 @@
-"""structure_break: M15 のスイング構造（HH+HL / LH+LL）が終値で崩れたら、その方向へ成行で入り 1:1 で利確する。
+"""structure_break: M15 のスイング構造（HH+HL / LH+LL）が終値で崩れたら、その方向へ成行で入り 1:1 または次のスイング水準で利確する。
 仕様は strategies/structure_break/spec.md。確定済みの bar だけを使う。"""
 from bisect import bisect_left
 
@@ -33,6 +33,14 @@ def find_breaks(close: np.ndarray, highs: list, lows: list, window: int) -> list
     return sorted(events)
 
 
+def chart_target(entry: float, side: int, risk: float, t: int, atr_t: float, levels: list, p: dict) -> float | None:
+    """進行方向にある最も近いスイング水準（min_rr × risk 以上離れたもの）の手前までの距離。levels は (bar, 価格) で、確定済みのものだけ使う。"""
+    first, last = t - p["target_lookback_bars"], t - p["target_swing_window"]
+    distances = [(px - entry) * side - p["target_buffer_atr"] * atr_t for i, px in levels if first <= i <= last]
+    ahead = [d for d in distances if d >= p["min_rr"] * risk]
+    return min(ahead) if ahead else None
+
+
 def generate_structure_break_signals(m15: pd.DataFrame, params: dict) -> pd.DataFrame:
     p, n = params, len(m15)
     high, low, close = (m15[c].to_numpy(float) for c in ("high", "low", "close"))
@@ -41,6 +49,8 @@ def generate_structure_break_signals(m15: pd.DataFrame, params: dict) -> pd.Data
     minute = minutes_of_day(m15["time"] + pd.Timedelta(hours=p["timeframe_hours"][p["timeframes"]["signal"]])).to_numpy()
     in_session = (minute >= parse_hhmm(session["session_start_utc"])) & (minute <= parse_hhmm(session["last_entry_utc"]))
 
+    use_chart = p.get("chart_target", False)
+    level_highs, level_lows = pivots(m15, p["target_swing_window"]) if use_chart else ([], [])
     enter_long, enter_short = np.zeros(n, bool), np.zeros(n, bool)
     stop_distance, stop_price, tp = (np.full(n, np.nan) for _ in range(3))
     reason = np.full(n, EMPTY_REASON, dtype=object)
@@ -53,10 +63,20 @@ def generate_structure_break_signals(m15: pd.DataFrame, params: dict) -> pd.Data
         if risk <= 0:
             continue
         (enter_long if side == LONG else enter_short)[t] = True
-        stop_distance[t], stop_price[t], tp[t] = risk, stop, p["rr"] * risk
+        stop_distance[t], stop_price[t], tp[t] = risk, stop, p["rr"] * risk if not use_chart else np.nan
+        target_note = f"TP {p.get('rr', 0):g}R"
+        if use_chart:
+            first = t - p["target_lookback_bars"]
+            levels = level_highs if side == LONG else level_lows
+            levels = levels[bisect_left(levels, (first,)):bisect_left(levels, (t + 1,))]
+            distance = chart_target(close[t], side, risk, t, a[t], levels, p)
+            target_note = "ไม่ตั้ง TP (ไม่มีแนวข้างหน้า)"
+            if distance is not None:
+                tp[t] = distance
+                target_note = f"TP {close[t] + side * distance:.2f} ก่อนถึงแนวบนกราฟ ({distance / risk:.1f}R)"
         old, level = ("ลง", "แนวต้าน") if side == LONG else ("ขึ้น", "แนวรับ")
         reason[t] = (f"โครงสร้างขา{old}แตก: M15 ปิด {close[t]:.2f} ทะลุ{level}ล่าสุด เข้า{'ซื้อ' if side == LONG else 'ขาย'} | "
-                     f"SL {stop:.2f} (ปลายไส้), TP {p['rr']:g}R")
+                     f"SL {stop:.2f} (ปลายไส้), {target_note}")
     zeros = np.zeros(n, bool)
     return pd.DataFrame({
         "time": m15["time"], "enter_long": enter_long, "enter_short": enter_short, "exit_long": zeros, "exit_short": zeros.copy(),
