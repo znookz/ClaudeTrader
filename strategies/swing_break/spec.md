@@ -1,6 +1,6 @@
 # swing_break - the user's style: trend, swing points, resistance line, enter on the break (trial 18)
 
-Status: **SPEC ONLY, not yet run** (written 2026-12-22, before any run). Definitions are Claude's translation of the user's description; not tuned afterwards.
+Status: **FAILED in-sample (2026-12-22)**. Spec, params and code committed (`e9ccc61`) before the run; holdout never opened. Definitions are Claude's translation of the user's description; not tuned afterwards.
 
 ## The user's description
 "Look at the trend (up or down), use swing highs and swing lows to see the turning points, draw the resistance line, wait for the break; if the chart breaks it, enter."
@@ -36,3 +36,21 @@ Any criterion above failing, or random entries with the same stops, targets and 
 
 ## Selection note (data-snooping)
 Trial 18 on the same gold history (17 variants tried, none passed). It is the user's discretionary style written as rules; discretionary judgement of "which levels matter" is not captured by the one-day-old minor swing point, so a failure does not prove the user's real method has no edge, only that this mechanical version has none.
+
+## Result (in-sample, XAUUSDm M15, 2022-09-27 to 2025-09-15; news calendar and random baseline applied; holdout untouched)
+| Item | Value |
+|---|---|
+| Trades / win rate | 220 / 30.9% (exits: stop 133, target 45, flat 42) |
+| Net R / per trade | **-45.0R / -0.205R** |
+| Gross R / avg cost | -27.3R / 0.081R |
+| Profit factor / at 2x costs | 0.688 / 0.512 |
+| Max drawdown | 37.28% (limit 10%) |
+| Profitable time slices / positive parameter neighbours | 0% / 0% |
+| Random baseline | **p = 0.9461** (random mean -0.075R, i.e. the strategy was worse than random entries) |
+| EURUSDm control PF | 0.793 |
+| Side check | BUY -9.1R (117), SELL -36.0R (103) |
+| By entry hour (descriptive) | 00:00-07:00 103 trades -31.5R; 07:00-19:00 117 trades -13.5R |
+
+- Failed every criterion except the trade count; retired, no variants. Signal funnel (before any result was read): 6017 first-close breaks, 4543 blocked by session/trend, 1121 by the stop range, 351 signals, 220 traded after executability and one-position-at-a-time.
+- Gross R is negative (-27R): entering on the close beyond a one-day-old minor swing line has no edge on gold; only 20% of trades reached the 2R target.
+- The user's follow-up (use supply/demand zones for the stop and target) is a different rule set and is registered separately as `swing_break_sd` (trial 19), not as a rescue of this one.
