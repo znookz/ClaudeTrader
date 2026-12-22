@@ -1,6 +1,6 @@
 # swing_break_sd - swing-line break entry with supply/demand zones for the stop and target (trial 19)
 
-Status: **SPEC ONLY, not yet run** (written 2026-12-22, before any run). Definitions are Claude's translation of the user's request; not tuned afterwards.
+Status: **FAILED in-sample (2026-12-22); running on demo by user decision for data collection only.** Spec, params and code committed (`8ca5c3a`) before the run; holdout never opened. Definitions are Claude's translation of the user's request; not tuned afterwards.
 
 ## The user's request
 After `swing_break` (trial 18, failed): "find supply/demand zones and use them for the TP and SL."
@@ -36,3 +36,21 @@ Any criterion above failing, or random entries with the same zone-based stops an
 
 ## Selection note (data-snooping)
 Trial 19 on the same gold history (18 variants tried, none passed), a direct follow-up to a failed trial at the user's request, not an independent hypothesis. The supply/demand definition (base + impulse) is Claude's, as for the earlier order-block setup.
+
+## Result (in-sample, XAUUSDm M15, 2022-09-27 to 2025-09-15; holdout untouched)
+| Item | Value |
+|---|---|
+| Trades / win rate | 122 / 27.0% (exits: stop 69, target 13, flat 40) |
+| Net R / per trade | **-28.0R / -0.230R** |
+| Gross R / avg cost | -19.4R / 0.070R |
+| Profit factor / at 2x costs | 0.642 / 0.526 |
+| Max drawdown | 28.17% (limit 10%) |
+| Profitable time slices / positive parameter neighbours | 20% / 0% |
+| Random baseline | **p = 0.8982** (random entries with the same zone stops and targets: -0.068R per trade) |
+| EURUSDm control PF | 0.626 |
+| Side check | BUY -4.5R (66), SELL -23.5R (56) |
+| By entry hour (descriptive) | 00:00-07:00 45 trades -6.4R; 07:00-19:00 77 trades -21.6R |
+
+- Failed the criteria (PF, drawdown, slices, sensitivity, random baseline, stress, side check); retired, no variants. Signal funnel (before any result was read): 6073 breaks, 4542 blocked by session/trend, 378 without a demand/supply zone for the stop, 955 with a stop outside 1-3 ATR, 19 with too small a reward; 179 signals, 122 traded. Zone targets were used on only 38 signals (10 capped at 3R).
+- Zone-based stops and targets improved the cost drag (0.07R vs 0.08R) and the gross loss per trade (-0.16R vs -0.12R is not better), but did not create an edge: the entry decides, and random entries with the same zones do about as well (-0.068R).
+- Running it on demo is the user's decision (their own style as a signal program). Expected signal frequency is low: about 0.1 trades per day.
