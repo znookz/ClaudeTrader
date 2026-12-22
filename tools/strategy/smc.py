@@ -4,7 +4,7 @@ d1 引数 = H1（方向 / HTF バイアス）、h4 引数 = M15（シグナル�
 import numpy as np
 import pandas as pd
 
-from tools.analysis.indicators import atr, pivots
+from tools.analysis.indicators import atr, pivots, rsi
 
 from .pullback import _h1_regime
 from .session import minutes_of_day, parse_hhmm
@@ -160,3 +160,39 @@ def generate_fvg_signals(h1: pd.DataFrame, m15: pd.DataFrame, params: dict, diag
     if diag is not None:
         diag.update(stats)
     return _frame(m15, out, p["expiry_bars"])
+
+
+def generate_signal_program(h1: pd.DataFrame, m15: pd.DataFrame, params: dict) -> pd.DataFrame:
+    """smc_signal: CHoCH+OB または FVG の limit シグナルを、H1 トレンド（各 generator 内）と M15 RSI で絞って 1 本の frame にまとめる。
+    同じ bar で両方が同方向なら CHoCH+OB を採用して理由に両方を書く。逆方向なら見送る。"""
+    p = params
+    a = generate_choch_ob_signals(h1, m15, p)
+    b = generate_fvg_signals(h1, m15, p)
+    r = rsi(m15["close"], p["rsi_period"]).to_numpy()
+    with np.errstate(invalid="ignore"):
+        ok_long, ok_short = r <= p["rsi_long_max"], r >= p["rsi_short_min"]
+    a_long, a_short = a["enter_long"].to_numpy() & ok_long, a["enter_short"].to_numpy() & ok_short
+    b_long, b_short = b["enter_long"].to_numpy() & ok_long, b["enter_short"].to_numpy() & ok_short
+    conflict = (a_long | b_long) & (a_short | b_short)
+    a_long, a_short, b_long, b_short = (x & ~conflict for x in (a_long, a_short, b_long, b_short))
+
+    use_a = a_long | a_short
+    use_b = (b_long | b_short) & ~use_a
+    out = a.copy()
+    cols = ["stop_distance", "entry_reason", "entry_price", "take_profit_distance", "stop_price"]
+    for col in cols:
+        out[col] = np.where(use_b, b[col].to_numpy(), a[col].to_numpy())
+    out["enter_long"] = a_long | (b_long & ~use_a)
+    out["enter_short"] = a_short | (b_short & ~use_a)
+    entry = (out["enter_long"] | out["enter_short"]).to_numpy()
+    both = (a_long & b_long) | (a_short & b_short)
+    reasons = out["entry_reason"].to_numpy(object)
+    for i in np.flatnonzero(entry):
+        tag = "CHoCH+OB+FVG ตรงกัน" if both[i] else ("CHoCH+OB" if use_a[i] else "FVG")
+        reasons[i] = f"[{tag}] {reasons[i]} | RSI(M15) {r[i]:.0f}"
+    out["entry_reason"] = reasons
+    # エントリーのない bar は、各 generator の既定（NaN / 空文字）に揃える
+    for col in cols[2:] + ["stop_distance"]:
+        out.loc[~entry, col] = np.nan
+    out.loc[~entry, "entry_reason"] = EMPTY_REASON
+    return out

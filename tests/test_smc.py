@@ -173,6 +173,43 @@ class ContractAndLookaheadTest(unittest.TestCase):
             self.assertIn("session_start_utc", params["intraday"])
 
 
+class SignalProgramTest(unittest.TestCase):
+    def params(self, **over):
+        return {**load_params("smc_signal"), "htf_bias": False, **over}
+
+    def gap_candles(self):
+        """上昇 impulse + ギャップ（FVG 買い）。lead-in の後に 3 本。"""
+        return candles([(100.0, 100.3, 99.7, 100.0), (100.0, 104.2, 99.9, 104.0), (104.2, 106.0, 103.0, 105.5)])
+
+    def test_fvg_signal_passes_when_rsi_is_not_exhausted(self):
+        m15 = self.gap_candles()
+        out = generate_fvg_signals(h1_for(m15), m15, self.params())
+        self.assertTrue(out["enter_long"].any())  # 前提: RSI ゲートなしでシグナルがある
+
+    def test_rsi_gate_blocks_longs_when_overbought(self):
+        from tools.strategy.smc import generate_signal_program
+        m15 = self.gap_candles()
+        free = generate_signal_program(h1_for(m15), m15, self.params(rsi_long_max=101, rsi_short_min=-1))
+        blocked = generate_signal_program(h1_for(m15), m15, self.params(rsi_long_max=0, rsi_short_min=-1))
+        self.assertTrue(free["enter_long"].any())
+        self.assertFalse(blocked["enter_long"].any())
+
+    def test_program_output_satisfies_contract_and_never_both_sides(self):
+        from tools.strategy.smc import generate_signal_program
+        m15 = self.gap_candles()
+        out = generate_signal_program(h1_for(m15), m15, self.params(rsi_long_max=101, rsi_short_min=-1))
+        self.assertEqual(validate_signals(out, m15), [])
+        self.assertFalse((out["enter_long"] & out["enter_short"]).any())
+        reason = out.loc[out["enter_long"], "entry_reason"].iloc[0]
+        self.assertIn("RSI", reason)
+        self.assertIn("FVG", reason)
+
+    def test_shipped_strategy_has_no_lookahead(self):
+        m15 = zigzag(BEARISH_THEN_BREAK + [(60, 100), (80, 130)])
+        module, params = load_strategy("smc_signal"), {**load_params("smc_signal"), "htf_bias": False}
+        self.assertEqual(check_no_lookahead(module.generate_signals, h1_for(m15), m15, params, 1, 0.25), [])
+
+
 class AllDayVariantTest(unittest.TestCase):
     def test_only_session_start_differs_from_smc_fvg(self):
         base, variant = load_params("smc_fvg"), load_params("smc_fvg_allday")
