@@ -16,7 +16,8 @@ symbol = "XAUUSDm"
 # Its backtest FAILED (trial 16: PF 0.713, net -64R, p = 0.56 vs random). Demo data collection only.
 # 2026-12-22 (later): user asked to trade all day -> smc_signal_allday (entries 00:00-19:00 UTC); backtest FAILED too (trial 17: PF 0.749, net -94R).
 # 2026-12-22 (later): user asked to trade their own style (swing trend, swing-line break, supply/demand for SL/TP) -> swing_break_sd; backtest FAILED (trial 19: PF 0.64, net -28R).
-strategy = "swing_break_sd"
+# 2026-12-22 (later): user asked for trend from H4+H1 and a buy at the M15 swing low -> swing_pullback; backtest FAILED (trial 20: PF 0.77, net -49R).
+strategy = "swing_pullback"
 # Identifies this bot's positions on the account.
 magic = 20260101
 poll_seconds = 60

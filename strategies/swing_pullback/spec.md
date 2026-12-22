@@ -1,6 +1,6 @@
 # swing_pullback - H4 + H1 trend, buy the pullback to the M15 swing low (trial 20)
 
-Status: **SPEC ONLY, not yet run** (written 2026-12-22, before any run). Definitions are Claude's translation of the user's request; not tuned afterwards.
+Status: **FAILED in-sample (2026-12-22); running on demo by user decision for data collection only.** Spec, params and code committed (`1fcdfd7`) before the run; holdout never opened. Definitions are Claude's translation of the user's request; not tuned afterwards.
 
 ## The user's description
 "Read the trend from H4 and H1 together, trade mainly on M15. If the trend is up, play toward the swing low: a Buy there is more likely to work."
@@ -33,3 +33,21 @@ Any criterion above failing, or random limit entries with the same stops, target
 
 ## Selection note (data-snooping)
 Trial 20 on the same gold history (19 variants tried, none passed); a direct follow-up to the user's idea, not an independent hypothesis.
+
+## Result (in-sample, XAUUSDm M15, 2022-09-27 to 2025-09-15; holdout untouched)
+| Item | Value |
+|---|---|
+| Trades / win rate | 283 / 26.9% (exits: stop 198, target 58, flat 27) |
+| Net R / per trade | **-49.1R / -0.174R** |
+| Gross R / avg cost | -5.7R / 0.153R |
+| Profit factor / at 2x costs | 0.774 / 0.511 |
+| Max drawdown | 46.04% (limit 10%) |
+| Profitable time slices / positive parameter neighbours | 20% / 0% |
+| Random baseline | **p = 0.4291** (random limit entries with the same stops/targets: -0.192R per trade) |
+| EURUSDm control PF | 0.704 |
+| Side check | BUY -13.3R (160), SELL -35.8R (123) |
+| By entry hour (descriptive) | 00:00-07:00 103 trades -10.3R; 07:00-19:00 180 trades -38.8R |
+
+- Failed 6 criteria; retired, no variants. Signal funnel (before any result was read): 150,659 swing-level candidates, 146,910 blocked by session/H4+H1 trend (the combined trend is rare), 2,458 outside the pullback range, 1,291 signals, 283 traded (limit not filled or position busy for the rest).
+- BUY, the side the user expected to be better in an uptrend, lost -13.3R on 160 trades (gross is about zero: -5.7R in total, cost 0.15R per trade eats it). SELL lost -35.8R. Result equals random limit entries with the same exits (p = 0.43).
+- Running it on demo is the user's decision (their style: trend on H4+H1, buy at the swing low). Expected about -0.17R per trade, about 0.27 trades per day.
