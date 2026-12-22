@@ -1,0 +1,32 @@
+# macro_day: one trade per day in the direction of the FRED macro score (real yield, USD, 2Y, Fed funds). Spec: spec.md
+# Series, weights and per-series neutral bands come from config/events.toml [macro].
+profile = "intraday"
+
+# Same values as config/events.toml [macro] (repeated here so they enter params_hash and the sensitivity test)
+macro_lookback_days = 30
+score_threshold = 0.25
+
+# Market entry at the open after this time (close of the last M15 bar before it)
+entry_time_utc = "07:00"
+atr_period = 24
+stop_atr_multiple = 3.0
+
+[timeframes]
+direction = "H1"
+signal = "M15"
+
+# When an observation may be used (conservative; see spec.md)
+[availability]
+lag_business_days = 2
+weekly_series = ["DTWEXBGS"]
+weekly_days_after_week_start = 9
+max_age_days = 16
+
+[intraday]
+session_start_utc = "07:00"
+last_entry_utc = "19:00"
+flat_time_utc = "20:45"
+news_block_before_min = 30
+news_block_after_min = 60
+news_flat_before_min = 15
+limit_penetration_spread_multiple = 0.5
