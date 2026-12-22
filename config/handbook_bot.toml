@@ -1,0 +1,81 @@
+# config ของ handbook_bot (บอทตามตำรา บทที่ 12) — แยกจากบอทตัวเดิม (config/execution.toml, config/risk.toml) ทั้งหมด
+# ค่าในหมวด [rules] [risk] เป็น "ค่าตัวอย่าง" ของตำรา ไม่ใช่ค่าที่พิสูจน์แล้วว่าดีที่สุด · หน่วยระยะ = ดอลลาร์ของราคา
+
+[run]
+# backtest | dry_run | demo   (live ไม่มีในโปรแกรมนี้)
+mode = "dry_run"
+symbol = "XAUUSDm"
+# magic/comment ของบอทนี้ ต้องไม่ซ้ำกับบอทตัวเดิม (20260101, 20260102)
+magic = 20261212
+comment_prefix = "HB"
+poll_seconds = 2
+# เลยเวลาปิดของแท่งยืนยันเกินนี้ = ไม่เข้า (G1: เข้าได้เฉพาะราคาเปิดของแท่งถัดไป)
+max_entry_delay_seconds = 30
+# ย้อนแท่งมาอุ่นเครื่องกี่วันในการรันครั้งแรก (จุดเริ่มถูกจำไว้ เพื่อให้เริ่มใหม่แล้วได้สถานะเดิม)
+warmup_days = 90
+# ชั่วโมงห่างจาก UTC ของเวลา Server ที่คาดไว้ โปรแกรมวัดจริงจาก tick แล้วเทียบ ไม่ตรง = หยุดเปิดออเดอร์
+server_utc_offset_hours = 0
+
+[rules]
+swing_n = 2             # D1
+buffer = 1.00           # G2
+min_rr = 1.5            # G4
+body_min = 0.5          # D7
+tol = 0.50              # K2/T2, โซน Retest, G7
+max_wait = 12           # G5 (แท่ง M15)
+range_min = 12          # K3 (แท่ง M15)
+level_lookback = 48     # K2/T2/G7 (แท่ง M15)
+h1_lookback = 120       # G3 (แท่ง H1)
+m5_mode = false         # 12.10 ต้องเลือกไว้ล่วงหน้า ห้ามสลับตามผลของออเดอร์ล่าสุด
+# เปิด/ปิดทีละ Setup เพื่อทดสอบแยก: 1 Buy 2 Sell 3 Breakout 4 Retest 5 Reversal
+enabled_setups = [1, 2, 3, 4, 5]
+# 〔ข้อสมมติ N17〕 "zone" = โซน H4 เลิกใช้เมื่อทิศไม่ตรง ณ แท่ง Sweep · "sweep" = เลิกใช้เฉพาะแท่ง Sweep นั้น
+n17 = "zone"
+
+[filters]
+# เวลา Server (= UTC ที่ Exness). ผู้ใช้เลือก 2026-12-22: เปิดได้ทั้งวันไปก่อน แล้วค่อยตัดช่วงที่ผลแย่
+session_start = "00:00"
+session_end = "20:45"
+# Spread ปกติ: median ของคอลัมน์ spread ของ XAUUSDm M15 (100,000 แท่ง) = 200 point = 0.20 (วัด 2026-12-22)
+normal_spread = 0.20
+spread_max_factor = 2.0
+news_blackout_min = 30
+# 〔ข้อสมมติ A13〕 ต้องรู้วันข่าวของทุกชนิดล่วงหน้าเลยวันนี้ไป มิฉะนั้นถือว่ายังไม่ได้ตรวจข่าว = ไม่เปิดออเดอร์
+news_required = true
+news_event_types = ["CPI", "NFP", "FOMC"]
+
+[risk]
+risk_pct = 1.0          # % ของ Balance ต้นวัน
+daily_limit_pct = 2.0
+max_orders_day = 3
+max_loss_streak = 2
+cool_min = 30
+# ต่างจาก order_calc_profit เกินนี้ (%) = ไม่ส่งออเดอร์
+tick_value_tolerance_pct = 2.0
+
+[p5]
+# "close" = (ก) ปิดที่ราคาตลาดเมื่อถึงเวลา · "hold" = (ข) ถือถึง SL/TP
+mode = "close"
+close_time = "20:45"
+
+[orders]
+deviation_points = 30
+close_attempts = 5
+close_retry_seconds = 3
+
+[backtest]
+initial_balance = 10000.0
+# ต่อฝั่ง หน่วยดอลลาร์ของราคา: ครึ่งหนึ่งของ Spread ปกติ (สมมติฐานเดียวกับ backtest เดิมของโปรเจกต์)
+slippage = 0.10
+commission_per_lot = 0.0
+# เวลาคิด swap (Server) ใช้เมื่อถือข้ามเวลานี้เท่านั้น
+rollover_hour = 21
+use_news = true
+data_dir = "data/handbook"
+report_dir = "backtests/handbook_bot"
+
+[files]
+news_csv = "config/handbook_news.csv"
+runtime_dir = "journal/handbook_bot"
+# สร้างไฟล์ชื่อนี้ใน runtime_dir = หยุดเปิดออเดอร์ใหม่ทันที (position ที่เปิดอยู่ปล่อยไว้กับ SL/TP ตาม P1)
+stop_file = "STOP"

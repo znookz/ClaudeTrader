@@ -1,0 +1,56 @@
+"""โหลด config/handbook_bot.toml และแปลงหน่วยดอลลาร์ของราคาเป็น tick จำนวนเต็ม"""
+import tomllib
+from dataclasses import dataclass
+from datetime import time
+from decimal import Decimal
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CONFIG = ROOT / "config" / "handbook_bot.toml"
+MODES = ("backtest", "dry_run", "demo")
+
+
+@dataclass(frozen=True)
+class Rules:
+    """พารามิเตอร์ของกฎในหน่วย tick (เปรียบเทียบราคาเป็นจำนวนเต็มเสมอ)"""
+    swing_n: int
+    buffer: int
+    min_rr: Decimal
+    body_min: float
+    tol: int
+    max_wait: int
+    range_min: int
+    level_lookback: int
+    h1_lookback: int
+    m5_mode: bool = False
+    enabled_setups: tuple[int, ...] = (1, 2, 3, 4, 5)
+    n17: str = "zone"
+
+
+def to_ticks(price: float, tick_size: float) -> int:
+    return round(price / tick_size)
+
+
+def load(path: Path = DEFAULT_CONFIG) -> dict:
+    cfg = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    if cfg["run"]["mode"] not in MODES:
+        raise ValueError(f"mode ต้องเป็นหนึ่งใน {MODES} (ไม่มีโหมด live)")
+    if cfg["p5"]["mode"] not in ("close", "hold"):
+        raise ValueError("p5.mode ต้องเป็น close หรือ hold")
+    if cfg["rules"]["n17"] not in ("zone", "sweep"):
+        raise ValueError("rules.n17 ต้องเป็น zone หรือ sweep")
+    return cfg
+
+
+def rules_from(cfg: dict, tick_size: float) -> Rules:
+    r = cfg["rules"]
+    return Rules(
+        swing_n=r["swing_n"], buffer=to_ticks(r["buffer"], tick_size), min_rr=Decimal(str(r["min_rr"])),
+        body_min=r["body_min"], tol=to_ticks(r["tol"], tick_size), max_wait=r["max_wait"], range_min=r["range_min"],
+        level_lookback=r["level_lookback"], h1_lookback=r["h1_lookback"], m5_mode=r["m5_mode"],
+        enabled_setups=tuple(r["enabled_setups"]), n17=r["n17"],
+    )
+
+
+def parse_hhmm(text: str) -> time:
+    return time.fromisoformat(text)
