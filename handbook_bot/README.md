@@ -25,6 +25,8 @@
 | สรุปรายสัปดาห์ | `.venv\Scripts\python.exe -m handbook_bot.journal` |
 | อัปเดต/ตรวจข่าว | `.venv\Scripts\python.exe -m handbook_bot.news import` / `check` |
 
+กลยุทธ์ดัดแปลง (`--variant tp15`, `--variant fvg_daily`) ใช้ได้กับ backtest เท่านั้น ผลไม่ผ่านทั้งคู่ ดู [VARIANTS.md](VARIANTS.md)
+
 ตั้งค่าทั้งหมดอยู่ที่ [config/handbook_bot.toml](../config/handbook_bot.toml) โหมดอยู่ที่ `[run] mode`
 
 **หยุดเปิดออเดอร์ใหม่ทันที:** สร้างไฟล์ `journal/handbook_bot/STOP` (ออเดอร์ที่เปิดอยู่ยังมี SL/TP ตามเดิม) ลบไฟล์เพื่อทำงานต่อ

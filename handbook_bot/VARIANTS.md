@@ -2,7 +2,7 @@ trigger: judging or re-running the handbook_bot variants (trials 27 and 28)
 
 # Variants of handbook_bot
 
-Status: **pre-registered 2026-12-22, before any profit or loss of these variants was seen.** User request: change the target rule into a new strategy, and trade every day by looking for gaps in the chart. Definitions in `config/handbook_variants.toml`; backtest only, the running demo bot still uses the book rules.
+Status: **both NOT SUPPORTED (2026-12-22).** Pre-registered in commit `9ddf5ce`, before any profit or loss of these variants was seen; results at the end. User request: change the target rule into a new strategy, and trade every day by looking for gaps in the chart. Definitions in `config/handbook_variants.toml`; backtest only, the running demo bot still uses the book rules.
 
 ## Trial 27 - `tp15`
 Entries and stops of the book (setups 1-5) unchanged. Target = entry + 1.5 x (entry - stop), from the bid/ask at order time. The book's setup target, the "target must be a confirmed swing" rule and the H1 obstacle rule (G3) are not used. 1.5 is the book's own minimum RR, not a tuned value. The retest cancel "price reached the target before the rejection bar" keeps the book's level + range height.
@@ -25,3 +25,19 @@ G8 filters, day rules (3 orders, 2 losses in a row, 2% loss), 1% risk, forced cl
 - **INCONCLUSIVE**: anything else.
 
 Secondary, no decision: 1,000 USD; zero cost. No follow-up parameter changes on this data; any further change is a new trial.
+
+## Result (2026-12-22)
+| | tp15 (trial 27) | fvg_daily (trial 28) |
+|---|---|---|
+| Orders / weekdays with an order | 68 / 6% | 1,495 / 85% |
+| Win rate (1.5R target needs 40% before cost if every trade ends at stop or target) | 36.8% | 38.3% |
+| Net R, mean +- SE | -5.5R, -0.081 +- 0.124 | **-140.3R, -0.094 +- 0.029** |
+| Money from 10,000 USD | -551 | **-7,452** (max drawdown 77%) |
+| PF | 0.84 | 0.84 |
+| Before / from 2025-09-15 | -0.198 / +0.244 (18 trades) | -0.092 / -0.099 |
+| Zero cost | -1.2R | -46.3R |
+| 1,000 USD | -2.2R (37 orders) | -115.2R (731 orders) |
+
+- Both **NOT SUPPORTED** (mean <= 0). No random baseline was run: it is only needed for a SUPPORTED reading.
+- `fvg_daily` is a clear negative (about 3 standard errors below zero, both periods, both sides) and loses even at zero cost: the entry has no edge, and trading daily only makes the loss arrive faster.
+- `tp15` fixes the frequency only from 3 to 68 orders and its result cannot be told from zero.
