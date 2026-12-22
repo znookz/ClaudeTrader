@@ -178,7 +178,7 @@ class TestDryRun(Base):
         self.assertIn("เงินเสี่ยงไม่ตรง", client.precheck(p, spec)[0])
 
     def test_no_live_mode(self):
-        text = config.DEFAULT_CONFIG.read_text(encoding="utf-8").replace('mode = "dry_run"', 'mode = "live"')
+        text = config.DEFAULT_CONFIG.read_text(encoding="utf-8").replace(f'mode = "{config.load()["run"]["mode"]}"', 'mode = "live"')
         p = self.folder / "c.toml"
         p.write_text(text, encoding="utf-8")
         with self.assertRaises(ValueError):
@@ -209,6 +209,22 @@ class TestDemo(Base):
                 r.poll()
         self.assertTrue(fake.sent)
         return r, fake
+
+    def test_once_is_read_only(self):
+        r, fake = self.first_order()  # หาเวลาที่มีสัญญาณ แล้วเริ่มใหม่ ณ เวลานั้นด้วยสถานะว่าง
+        for p in self.folder.glob("state_*"):
+            p.unlink()
+        fake.sent.clear(), fake.pos.clear()
+        cfg = self.cfg("demo")
+        for ro, orders in ((True, 0), (False, 1)):
+            r = runner.Runner(cfg, MT5Client(cfg, fake, fake.clock), self.folder, clock=fake.clock, read_only=ro)
+            with contextlib.redirect_stdout(io.StringIO()):
+                r.start()
+            self.assertEqual(len(fake.sent), orders)
+        fake.now += 2 * DAY  # เลยเวลาปิดบังคับแล้ว
+        with contextlib.redirect_stdout(io.StringIO()):
+            runner.Runner(cfg, MT5Client(cfg, fake, fake.clock), self.folder, clock=fake.clock, read_only=True).start()
+        self.assertEqual((len(fake.sent), len(fake.pos)), (1, 1))
 
     def test_refuses_real_account(self):
         with self.assertRaises(MT5Error):

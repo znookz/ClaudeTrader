@@ -3,7 +3,7 @@
 
 [run]
 # backtest | dry_run | demo   (live ไม่มีในโปรแกรมนี้)
-mode = "dry_run"
+mode = "demo"
 symbol = "XAUUSDm"
 # magic/comment ของบอทนี้ ต้องไม่ซ้ำกับบอทตัวเดิม (20260101, 20260102)
 magic = 20261212

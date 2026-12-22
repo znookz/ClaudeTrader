@@ -45,9 +45,10 @@ class State:
 
 
 class Runner:
-    def __init__(self, cfg: dict, client: MT5Client, folder: Path, clock=time.time):
+    def __init__(self, cfg: dict, client: MT5Client, folder: Path, clock=time.time, read_only: bool = False):
+        """read_only (--once): ไม่เปิด ไม่ปิด และไม่ตรวจ/บันทึก position"""
         self.cfg, self.c, self.clock, self.folder = cfg, client, clock, folder
-        self.mode = cfg["run"]["mode"]
+        self.mode, self.read_only = cfg["run"]["mode"], read_only
         if self.mode not in ("dry_run", "demo"):
             raise ValueError("runner ใช้ได้เฉพาะโหมด dry_run และ demo")
         self.journal = Journal(folder)
@@ -88,7 +89,7 @@ class Runner:
                          spec=asdict(self.spec), config=self.cfg, blockers=self.c.trade_blockers(), utc_offset_s=self.c.utc_offset())
         self.engine = Engine(self.rules, self.events.append)
         self.feeder = Feeder(self.engine)
-        if self.mode == "demo":
+        if self.mode == "demo" and not self.read_only:
             self.sync_position()
         self.process_new_bars()
         self.replaying = False
@@ -100,7 +101,7 @@ class Runner:
     # ---------- Gate (เรียกจาก Engine) ----------
     def fresh(self, t: int) -> bool:
         """ไม่ตรวจขอบล่าง: แท่งถัดไปเปิดแล้วแปลว่าถึงเวลา t แน่นอน แม้นาฬิกาเครื่องช้ากว่า Server เล็กน้อย"""
-        return self.server_now() - t <= self.cfg["run"]["max_entry_delay_seconds"]
+        return not self.read_only and self.server_now() - t <= self.cfg["run"]["max_entry_delay_seconds"]
 
     def position_open(self) -> bool:
         k = str(self.t)
@@ -304,7 +305,7 @@ class Runner:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--once", action="store_true", help="อุ่นเครื่อง ประเมินแท่งล่าสุด แสดงสถานะ แล้วจบ")
+    ap.add_argument("--once", action="store_true", help="อุ่นเครื่อง ประเมินแท่งล่าสุด แสดงสถานะ แล้วจบ (ไม่ส่งออเดอร์)")
     ap.add_argument("--clear-halt", action="store_true")
     a = ap.parse_args()
     cfg = load()
@@ -316,7 +317,7 @@ def main() -> int:
     except OSError:
         print("มี handbook_bot รันอยู่แล้ว")
         return 1
-    run = Runner(cfg, MT5Client(cfg), folder)
+    run = Runner(cfg, MT5Client(cfg), folder, read_only=a.once)
     if a.clear_halt:
         run.state.d["halt"] = None
         run.state.save()
