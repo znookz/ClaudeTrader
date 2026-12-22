@@ -1,0 +1,27 @@
+# news_drift: follow the first move after CPI / NFP / FOMC for one hour. Spec: spec.md
+profile = "intraday"
+# Lets the bot apply the post-release exemption, only if config/execution.toml [news_trading] allows it
+trades_news = true
+# A late entry is a different trade: ignore the signal after this many minutes (bot only)
+max_signal_age_minutes = 5
+
+# M15 bars to wait after the release (2 = 30 minutes) and to hold (4 = 1 hour)
+settle_bars = 2
+hold_bars = 4
+atr_period = 24
+stop_atr_multiple = 1.0
+sensitivity_exclude = ["max_signal_age_minutes"]
+
+[timeframes]
+direction = "H1"
+signal = "M15"
+
+# last_entry 19:30: FOMC is at 18:00 or 19:00 UTC. news_block_after 15: the entry is 30 minutes after the release.
+[intraday]
+session_start_utc = "07:00"
+last_entry_utc = "19:30"
+flat_time_utc = "20:45"
+news_block_before_min = 30
+news_block_after_min = 15
+news_flat_before_min = 15
+limit_penetration_spread_multiple = 0.5
