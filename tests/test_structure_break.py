@@ -72,6 +72,16 @@ class ChartTargetTest(unittest.TestCase):
         near = generate_structure_break_signals(m15, {**self.P, "min_rr": 0.5})
         self.assertAlmostEqual(m15["close"].iloc[t] - near["take_profit_distance"].iloc[t], 106.0, delta=1.0)
 
+    def test_open_space_version_skips_trades_with_a_level_ahead(self):
+        m15 = zigzag(UP_THEN_BREAK)
+        params = {**load_params("structure_break_open"), "swing_window": 2, "target_swing_window": 2}
+        free = generate_structure_break_signals(m15, params)
+        self.assertEqual(int(free["enter_short"].sum()), 1)
+        self.assertTrue(free["take_profit_distance"].isna().all())
+        blocked = generate_structure_break_signals(m15, {**params, "min_rr": 0.5})
+        self.assertFalse(blocked["enter_short"].any())
+        self.assertEqual(validate_signals(blocked, m15), [])
+
     def test_no_lookahead(self):
         m15 = zigzag(UP_THEN_BREAK)
         self.assertEqual(check_no_lookahead(load_strategy("structure_break_sr").generate_signals, h1_for(m15), m15, self.P, 1, 0.25), [])

@@ -1,0 +1,27 @@
+# structure_break_open: only the structure breaks with no swing level ahead; no target, held to the stop or 20:45. Spec: spec.md
+profile = "intraday"
+
+swing_window = 3
+atr_period = 14
+# Stop beyond the wick of the break bar / the bar before it, plus this buffer
+sl_buffer_atr = 0.1
+# A trade is taken only if NO M15 swing level at least min_rr x risk away exists ahead in the lookback
+chart_target = true
+only_open_space = true
+target_swing_window = 5
+target_lookback_bars = 192
+target_buffer_atr = 0.1
+min_rr = 1.0
+
+[timeframes]
+direction = "H1"
+signal = "M15"
+
+[intraday]
+session_start_utc = "00:00"
+last_entry_utc = "19:00"
+flat_time_utc = "20:45"
+news_block_before_min = 30
+news_block_after_min = 60
+news_flat_before_min = 15
+limit_penetration_spread_multiple = 0.5

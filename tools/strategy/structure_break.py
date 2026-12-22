@@ -62,8 +62,6 @@ def generate_structure_break_signals(m15: pd.DataFrame, params: dict) -> pd.Data
         risk = (close[t] - stop) * side
         if risk <= 0:
             continue
-        (enter_long if side == LONG else enter_short)[t] = True
-        stop_distance[t], stop_price[t], tp[t] = risk, stop, p["rr"] * risk if not use_chart else np.nan
         target_note = f"TP {p.get('rr', 0):g}R"
         if use_chart:
             first = t - p["target_lookback_bars"]
@@ -71,9 +69,15 @@ def generate_structure_break_signals(m15: pd.DataFrame, params: dict) -> pd.Data
             levels = levels[bisect_left(levels, (first,)):bisect_left(levels, (t + 1,))]
             distance = chart_target(close[t], side, risk, t, a[t], levels, p)
             target_note = "ไม่ตั้ง TP (ไม่มีแนวข้างหน้า)"
+            if distance is not None and p.get("only_open_space", False):
+                continue
             if distance is not None:
                 tp[t] = distance
                 target_note = f"TP {close[t] + side * distance:.2f} ก่อนถึงแนวบนกราฟ ({distance / risk:.1f}R)"
+        (enter_long if side == LONG else enter_short)[t] = True
+        stop_distance[t], stop_price[t] = risk, stop
+        if not use_chart:
+            tp[t] = p["rr"] * risk
         old, level = ("ลง", "แนวต้าน") if side == LONG else ("ขึ้น", "แนวรับ")
         reason[t] = (f"โครงสร้างขา{old}แตก: M15 ปิด {close[t]:.2f} ทะลุ{level}ล่าสุด เข้า{'ซื้อ' if side == LONG else 'ขาย'} | "
                      f"SL {stop:.2f} (ปลายไส้), {target_note}")

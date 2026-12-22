@@ -1,0 +1,24 @@
+# structure_break_open - structure breaks into open space (trial 25)
+
+Status: **pre-registered, not run yet**.
+
+## Origin (data-snooping)
+Found after the run of trial 24: of 1,136 in-sample trades, the 146 without a swing level ahead made +42.5R (+0.29R per trade, t 1.8); five trades made 36R of it and the median trade lost 1R. The in-sample window produced the idea, so its numbers are not evidence. The test is the holdout window only (2025-09-15 to 2026-12-21), which has never been run for any structure_break rule. The user approved opening it on 2026-12-22, overriding the usual order (in-sample pass first). Other, unrelated screens (hour-of-day, post-news drift) have covered that period.
+
+## Hypothesis
+When M15 structure breaks and there is no recent swing level in the way, nobody is waiting to take the other side, so a few moves run for hours and pay for many small losses.
+
+## Rules
+Entry, stop, session and news rules identical to [structure_break](../structure_break/spec.md). Extra condition: no confirmed M15 swing low (sell) / swing high (buy), window 5, of the last 192 bars lies 1.0 x risk or more beyond the signal close (0.1 x ATR buffer included, same code as trial 24). A level closer than 1R does not count as one. No target; exit at the stop or at 20:45 UTC.
+
+## Parameters
+Exactly those of trial 24 (`target_swing_window` 5, `target_lookback_bars` 192, `target_buffer_atr` 0.1, `min_rr` 1.0, `swing_window` 3, `atr_period` 14, `sl_buffer_atr` 0.1). Nothing is tuned.
+
+## Pre-registered decision (holdout, net of costs, `backtests/screens/open_space_holdout.py`)
+- **DROP**: mean net R <= 0. The idea is closed, no variants.
+- **SUPPORTED**: mean > 0 and PF >= 1.2 and p <= 0.05 against 2,000 random-entry runs (same count, side mix, stops and exits) and mean still > 0 without the single best trade.
+- **INCONCLUSIVE**: anything else. No claim of edge; only new data (demo) can add evidence.
+
+Side split and drawdown are descriptive. Expected about 60 trades with a standard deviation near 2R, so the standard error is about 0.25R: an effect of +0.29R would reach p <= 0.05 only about a third of the time. INCONCLUSIVE is a likely outcome even if the effect is real, and SUPPORTED would still be one pass after 25 trials.
+
+The holdout is used up for this rule after this run.
