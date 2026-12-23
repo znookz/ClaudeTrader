@@ -29,6 +29,7 @@ Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
 - Default execution mode is paper/demo. Never switch to live on your own.
 - No hardcoded limits, symbols or timeframes in code; read them from `config/`.
 - Exception requested by the user (2026-12-23): `lab_bot/` (experimental, demo only) uses only its own limits in `config/lab_bot.toml` (fixed 0.01 lot, 10% daily loss). See `llm-docs/lab-bot-schema.md`.
+- Exception requested by the user (2026-12-23): `recovery_bot/` (demo only, averaging/martingale loss recovery, user accepts blow-ups) uses only `config/recovery_bot.toml`; no risk-manager approval. It must never run on a real account. See `llm-docs/recovery-bot-schema.md`.
 - Secrets (API keys, account numbers) live only in `.env`. Never print or commit them.
 - No new dependencies without user instruction.
 - Backtest results are invalid unless spread, swap and slippage are modeled.
@@ -45,6 +46,7 @@ Routing, the path from strategy idea to demo bot, and hard stops: skill `team-wo
 - `backtests/` backtest code and reports
 - `bot/` execution bot
 - `handbook_bot/` separate bot for the handbook rules (dry_run/demo only; see `llm-docs/handbook-bot-schema.md`)
+- `recovery_bot/` experimental loss-recovery bot (demo only; see `llm-docs/recovery-bot-schema.md`)
 - `journal/` trade logs and reviews
 - `config/` risk limits, symbols, timeframes
 - `llm-docs/` LLM-facing reference (English, must start with a `trigger:` line)

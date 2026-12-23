@@ -1,0 +1,46 @@
+# recovery_bot: บอท "เก็บแก้" (ถัวเฉลี่ย/martingale) — demo เท่านั้น ผู้ใช้สั่ง 2026-12-23 และยอมรับว่าพอร์ตแตกได้
+# ค่าต่าง ๆ กำหนดก่อนเห็นผลทดสอบ (llm-docs/recovery-bot-schema.md) การเปลี่ยนค่า = การทดลองใหม่
+
+[run]
+# แบบที่รันสด: double | mild | flat | carry · flat ถูกเลือกหลังเห็นผล เพราะเสียน้อยที่สุด (ไม่ได้แปลว่ากำไร)
+variant = "flat"
+symbol = "XAUUSDm"
+magic = 20261224
+comment_prefix = "REC"
+poll_seconds = 2
+deviation_points = 200
+filling_modes = ["IOC", "FOK", "RETURN"]
+
+[rules]
+# กำไรเป้าต่อวัน (และต่อชุดไม้) เป็นดอลลาร์ · ถึงแล้วหยุดเปิดชุดใหม่ของวันนั้น
+daily_goal_usd = 2.0
+ema_period = 50
+session_start_utc = "07:00"
+session_end_utc = "20:00"
+max_spread = 0.50
+
+[sim]
+capital = 1000.0
+slippage = 0.10
+
+[files]
+runtime_dir = "journal/recovery_bot"
+stop_file = "STOP"
+
+[variants.double]
+lots = [0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.64, 1.28]
+step_usd = 5.0
+
+[variants.mild]
+lots = [0.01, 0.02, 0.03, 0.05, 0.08, 0.12, 0.18, 0.27]
+step_usd = 5.0
+
+[variants.flat]
+lots = [0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01]
+step_usd = 8.0
+
+[variants.carry]
+lots = [0.01, 0.02, 0.03, 0.05, 0.08, 0.12, 0.18, 0.27]
+step_usd = 5.0
+recovery_scale = 2
+recovery_chunk_usd = 20.0
