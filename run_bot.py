@@ -13,7 +13,6 @@ BOTS = [
     ("บอทหลัก (กลยุทธ์ใน config/execution.toml)", ["tools.execution.bot", "--send-orders"]),
     ("handbook_bot (ตามตำรา · โหมดตาม config/handbook_bot.toml)", ["handbook_bot.runner"]),
     ("lab_bot (ทดลอง M1)", ["lab_bot", "--send-orders"]),
-    ("recovery_bot (เก็บคืนด้วยไม้ถัดไป · พอร์ตแตกได้)", ["recovery_bot", "--send-orders"]),
 ]
 
 
@@ -75,18 +74,15 @@ def main() -> None:
     if not PYTHON.exists():
         print(f"ไม่พบ {PYTHON}")
         return
-    # ข้อ 1 ไม่รวม recovery_bot: ถ้าพอร์ตแตกจะลากบอทอื่นไปด้วย
-    menu = {"1": lambda: start([0, 1, 2]), "2": lambda: start([0]), "3": lambda: start([1]),
-            "4": lambda: start([2]), "5": status, "6": stop,
-            "7": lambda: start([3])}
+    menu = {"1": lambda: start(list(range(len(BOTS)))), "2": lambda: start([0]), "3": lambda: start([1]),
+            "4": lambda: start([2]), "5": status, "6": stop}
     while True:
         print("\n===== ClaudeTrader (demo) =====")
-        print("1) เปิดบอททั้งหมด (ไม่รวม recovery_bot)")
-        for n, (name, _) in enumerate(BOTS[:3], start=2):
+        print("1) เปิดบอททั้งหมด")
+        for n, (name, _) in enumerate(BOTS, start=2):
             print(f"{n}) เปิดเฉพาะ {name}")
         print("5) ดูสถานะ")
         print("6) ปิดบอททั้งหมด")
-        print(f"7) เปิด {BOTS[3][0]}")
         print("0) ออกจากเมนู (บอทยังรันต่อ)")
         choice = input("เลือก: ").strip()
         if choice == "0":

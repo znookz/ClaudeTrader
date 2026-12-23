@@ -2,6 +2,8 @@ trigger: changing, running or reading results of recovery_bot (demo-only bot tha
 
 # recovery_bot
 
+**Shelved (user, 2026-12-23):** kept in the repo but not in the `run_bot.py` menu. Do not start it or add it back until the user asks.
+
 Requested by the user (2026-12-23). NOT averaging: one normal trade at a time with SL and TP; a loss is remembered as `deficit` and LATER trades try to win it back. Demo only; the code refuses non-demo accounts. Daily profit cannot be guaranteed. The first version (averaging baskets, trial 31) was rejected by the user as a misreading and replaced; it is in git history (commit 3953393).
 
 ## Rules, trial 32 (fixed before the first run, 2026-12-23)
