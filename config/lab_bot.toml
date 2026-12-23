@@ -1,0 +1,69 @@
+# config ของ lab_bot (บอททดลองเพื่อเก็บบทเรียน) — demo เท่านั้น แยกจากบอทอีกสองตัว
+# ผู้ใช้สั่ง 2026-12-23: ไม่กรองด้วยเกณฑ์ผ่าน/ไม่ผ่าน, ไม้เล็ก, มี SL/TP, ขาดทุนไม่เกิน 10% ของพอร์ตต่อวัน
+# ค่าอื่นด้านล่างเป็นค่าเริ่มต้นที่ Claude เสนอ ไม่ได้พิสูจน์ว่าดี
+
+[run]
+symbol = "XAUUSDm"
+magic = 20261223
+comment_prefix = "LAB"
+poll_seconds = 2
+# แท่ง M1 ปิดนานกว่านี้แล้ว = ไม่เข้า
+max_entry_delay_seconds = 20
+
+[risk]
+# ขาดทุนของบอทนี้ในวันเดียว (ปิดแล้ว + ลอย) ถึง % นี้ของยอดต้นวัน = ปิดทุกไม้ของบอทและหยุดถึงวันใหม่ (UTC)
+daily_loss_limit_pct = 10.0
+# ไม้คงที่ (เล็กสุดของทองคือ 0.01 = 1 oz)
+lot = 0.01
+max_open_positions = 3
+# เว้นระยะระหว่างออเดอร์
+min_minutes_between_entries = 5
+# Spread (ดอลลาร์) เกินนี้ = ไม่เข้า
+max_spread = 0.50
+# เวลา UTC: เข้าได้ถึง last_entry และปิดทุกไม้ตอน flat
+last_entry_utc = "20:30"
+flat_utc = "20:45"
+
+[signals]
+# จำนวนแท่งซ้าย/ขวาที่ยืนยัน swing
+swing_window_m1 = 3
+swing_window_m15 = 3
+swing_window_h1 = 3
+atr_period = 14
+# FVG (M15)
+fvg_min_gap_atr = 0.2
+fvg_impulse_body_atr = 0.8
+# Supply / Demand (M15): แท่ง impulse ใหญ่ + ฐานแท่งเล็กก่อนหน้า
+impulse_body_atr = 1.2
+base_body_atr = 0.5
+base_max_bars = 3
+zone_max_age_m15_bars = 192
+# แนวสำคัญ: swing H1 ที่เกาะกลุ่มกันอย่างน้อย key_min_touches ครั้ง, high/low เมื่อวาน, เลขกลม
+key_cluster_atr = 0.5
+key_min_touches = 2
+key_lookback_pivots = 60
+round_step = 50.0
+# เข้าออเดอร์จากแท่ง M1 (ระยะเป็นเท่าของ ATR M1)
+touch_atr = 0.3
+rejection_close_fraction = 0.6
+break_buffer_atr = 0.2
+zone_cooldown_minutes = 60
+
+[orders]
+sl_buffer_atr = 0.5
+# ระยะ SL (ดอลลาร์): แคบกว่า min จะขยายเป็น min, กว้างกว่า max จะข้าม
+min_stop = 1.5
+max_stop = 8.0
+rr = 1.5
+deviation_points = 200
+filling_modes = ["IOC", "FOK", "RETURN"]
+
+[replay]
+# สมมติฐานต้นทุน: Spread จากแท่ง + slippage ต่อฝั่ง (ดอลลาร์)
+slippage = 0.10
+bars_m1 = 100000
+
+[files]
+runtime_dir = "journal/lab_bot"
+# สร้างไฟล์ชื่อนี้ใน runtime_dir = หยุดเปิดออเดอร์ใหม่
+stop_file = "STOP"

@@ -28,6 +28,7 @@ Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
 - The bot never sends an order without a risk-manager approval (`tools.risk.manager.evaluate`). Limits are in `config/risk.toml`; only the user changes them. Exception approved by the user (2026-12-22): `handbook_bot/` uses only the risk rules of the handbook (`config/handbook_bot.toml`).
 - Default execution mode is paper/demo. Never switch to live on your own.
 - No hardcoded limits, symbols or timeframes in code; read them from `config/`.
+- Exception requested by the user (2026-12-23): `lab_bot/` (experimental, demo only) uses only its own limits in `config/lab_bot.toml` (fixed 0.01 lot, 10% daily loss). See `llm-docs/lab-bot-schema.md`.
 - Secrets (API keys, account numbers) live only in `.env`. Never print or commit them.
 - No new dependencies without user instruction.
 - Backtest results are invalid unless spread, swap and slippage are modeled.
