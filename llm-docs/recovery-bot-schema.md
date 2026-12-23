@@ -1,26 +1,24 @@
-trigger: changing, running or reading results of recovery_bot (demo-only loss-recovery / averaging bot)
+trigger: changing, running or reading results of recovery_bot (demo-only bot that tries to win back losses with later trades)
 
 # recovery_bot
 
-Requested by the user (2026-12-23): profit every day, add to losing trades until at least break-even, blow-ups accepted (the user refills). Trial 31. Demo only; the code refuses non-demo accounts. Profit every day cannot be guaranteed: this is martingale/grid averaging (many small wins, rare total loss).
+Requested by the user (2026-12-23). NOT averaging: one normal trade at a time with SL and TP; a loss is remembered as `deficit` and LATER trades try to win it back. Demo only; the code refuses non-demo accounts. Daily profit cannot be guaranteed. The first version (averaging baskets, trial 31) was rejected by the user as a misreading and replaced; it is in git history (commit 3953393).
 
-## Rules (fixed before the first run, 2026-12-23)
-- One basket (one direction) at a time. New basket: Mon-Fri, `session` window UTC, spread <= `max_spread`, today's realized P/L < `daily_goal_usd`.
-- Direction: last closed H1 close above EMA(`ema_period`) of closed H1 = buy, below = sell.
-- Adverse move of `step_usd` from the last level (measured from the first entry) adds the next lot in `lots`.
-- Close the whole basket when its floating P/L incl. swap >= target (`daily_goal_usd`).
-- Basket stop: first entry -/+ `step_usd` * len(lots), sent to the broker as SL on every position.
-- No flat time: baskets are held overnight and over weekends until target or stop.
-- `carry`: after a losing basket, the deficit is remembered; while > 0 lots are multiplied by `recovery_scale` and target = goal + min(deficit, `recovery_chunk_usd`).
+## Rules, trial 32 (fixed before the first run, 2026-12-23)
+- Signal on a closed M15 bar: H1 close above EMA50 (closed H1 only), bar low <= M15 EMA20, close > EMA20 and close > open = buy; mirrored = sell.
+- SL = 1.5 x ATR14(M15), TP = 1.5R. Entry at next open, Mon-Fri 07:00-19:00 UTC, spread <= 0.50, flat 20:45.
+- One position; max 5 trades per day; no new trade once today's realized P/L >= `daily_goal_usd` (2).
+- `deficit = max(0, deficit - trade P/L)`. Base lot 0.01, cap `max_lot` 0.50.
 
-## Variants (all fixed; `config/recovery_bot.toml`)
-- `double`: lots x2 per level, 8 levels, step 5.
-- `mild`: lots ~x1.5, 8 levels, step 5.
-- `flat`: 10 equal lots, step 8.
-- `carry`: `mild` + recovery scale 2, chunk 20.
+## Recovery methods (all fixed)
+- `none`: always base lot.
+- `full`: lot so that one TP pays deficit + goal.
+- `split`: lot so that one TP pays deficit / 3 + goal.
+- `wider`: base lot, TP moved out to pay deficit + goal, at most 4R.
+- `strict`: like `split`, but while in deficit the H4 trend must agree too.
 
 ## Simulation
-`python -m recovery_bot --backtest [M5|M15]`: bid bars + bar spread + slippage, long swap from symbol_info (triple Wednesday), margin ignored (optimistic), inside a bar the adverse extreme is processed first and a basket that added a level is not closed in that bar. Capital `capital`; equity <= 0 = blown, refilled with `capital` and counted.
+`python -m recovery_bot --backtest` (M15 bars, 4.2 years). Bid bars + bar spread + slippage each side, SL before TP inside a bar, margin ignored. Capital `capital`; equity <= 0 = blown, refilled and counted.
 
 ## Live
-`python -m recovery_bot` (dry-run), `--send-orders` (demo, hedging account). Magic 20261224. State `journal/recovery_bot/`; file `STOP` there blocks new baskets (open basket is still managed). Tests `tests/recovery`.
+`python -m recovery_bot` (dry-run), `--send-orders` (demo). Magic 20261224. State `journal/recovery_bot/`; file `STOP` there blocks new trades. Tests `tests/recovery`.

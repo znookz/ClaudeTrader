@@ -13,7 +13,7 @@ BOTS = [
     ("บอทหลัก (กลยุทธ์ใน config/execution.toml)", ["tools.execution.bot", "--send-orders"]),
     ("handbook_bot (ตามตำรา · โหมดตาม config/handbook_bot.toml)", ["handbook_bot.runner"]),
     ("lab_bot (ทดลอง M1)", ["lab_bot", "--send-orders"]),
-    ("recovery_bot (เก็บแก้/ถัวเฉลี่ย · พอร์ตแตกได้)", ["recovery_bot", "--send-orders"]),
+    ("recovery_bot (เก็บคืนด้วยไม้ถัดไป · พอร์ตแตกได้)", ["recovery_bot", "--send-orders"]),
 ]
 
 

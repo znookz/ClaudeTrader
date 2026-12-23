@@ -1,50 +1,12 @@
 """กติกาที่ใช้ร่วมกันระหว่าง backtest, dry-run และ demo (ไม่แตะ MT5)"""
-from dataclasses import dataclass
+import math
+
+import numpy as np
+import pandas as pd
 
 LONG, SHORT = 1, -1
-
-
-@dataclass
-class Plan:
-    """แผนของชุดไม้หนึ่งชุด กำหนดตอนเปิดไม้แรกและไม่เปลี่ยนจนปิดชุด"""
-    side: int
-    lots: list
-    step: float
-    target_usd: float
-
-
-def load_rules(cfg: dict, name: str) -> dict:
-    return {**cfg["rules"], **cfg["variants"][name]}
-
-
-def make_plan(rules: dict, side: int, deficit: float) -> Plan:
-    scale, target = 1, rules["daily_goal_usd"]
-    if deficit > 0 and "recovery_scale" in rules:
-        scale = rules["recovery_scale"]
-        target += min(deficit, rules["recovery_chunk_usd"])
-    return Plan(side, [round(x * scale, 2) for x in rules["lots"]], rules["step_usd"], target)
-
-
-def stop_price(plan: Plan, first_price: float) -> float:
-    return first_price - plan.side * plan.step * len(plan.lots)
-
-
-def add_price(plan: Plan, first_price: float, levels: int) -> float | None:
-    """ราคาเข้า (ask สำหรับ Buy, bid สำหรับ Sell) ที่ต้องเพิ่มไม้ถัดไป · None = ครบชั้นแล้ว"""
-    if levels >= len(plan.lots):
-        return None
-    return first_price - plan.side * plan.step * levels
-
-
-def direction(h1_closes: list, period: int) -> int:
-    """เทียบราคาปิด H1 ล่าสุดกับ EMA · ข้อมูลไม่พอ = 0"""
-    if len(h1_closes) < period:
-        return 0
-    k, ema = 2 / (period + 1), h1_closes[0]
-    for c in h1_closes[1:]:
-        ema += k * (c - ema)
-    last = h1_closes[-1]
-    return LONG if last > ema else SHORT if last < ema else 0
+METHODS = ("none", "full", "split", "wider", "strict")
+M15 = pd.Timedelta(minutes=15)
 
 
 def minutes(hhmm: str) -> int:
@@ -52,10 +14,56 @@ def minutes(hhmm: str) -> int:
     return int(h) * 60 + int(m)
 
 
-def can_open(rules: dict, weekday: int, minute: int, spread: float, today_pnl: float) -> bool:
+def _trend(bars: pd.DataFrame, rule: str, period: int) -> np.ndarray:
+    """ทิศของ timeframe ใหญ่ ณ เวลาปิดของแต่ละแท่ง M15 ใช้เฉพาะแท่งใหญ่ที่ปิดแล้ว"""
+    close = pd.Series(bars["close"].to_numpy(), index=pd.DatetimeIndex(bars["time"]))
+    big = close.resample(rule).last().dropna()
+    side = np.sign(big - big.ewm(span=period, adjust=False).mean())
+    side.iloc[:period] = 0
+    side.index = side.index + pd.Timedelta(rule)  # ใช้ได้หลังแท่งใหญ่ปิด
+    return side.reindex(close.index + M15, method="ffill").fillna(0).to_numpy().astype(int)
+
+
+def signals(bars: pd.DataFrame, rules: dict) -> pd.DataFrame:
+    """ต่อแท่ง M15 หนึ่งแท่ง: side (+1/-1/0), atr, h4 (ทิศ H4) จากข้อมูลถึงแท่งนั้นเท่านั้น"""
+    h, l, c, o = (bars[k] for k in ("high", "low", "close", "open"))
+    prev = c.shift(1).fillna(o)
+    tr = pd.concat([h - l, (h - prev).abs(), (l - prev).abs()], axis=1).max(axis=1)
+    atr = tr.ewm(alpha=1 / rules["atr_period"], adjust=False).mean()
+    ema = c.ewm(span=rules["ema_m15"], adjust=False).mean()
+    h1 = _trend(bars, "1h", rules["ema_h1"])
+    buy = (h1 == LONG) & (l <= ema) & (c > ema) & (c > o)
+    sell = (h1 == SHORT) & (h >= ema) & (c < ema) & (c < o)
+    side = np.where(buy, LONG, np.where(sell, SHORT, 0))
+    return pd.DataFrame({"side": side, "atr": atr.to_numpy(), "h4": _trend(bars, "4h", rules["ema_h1"])},
+                        index=bars.index)
+
+
+def plan(rules: dict, method: str, deficit: float, atr: float, contract: float) -> tuple[float, float, float]:
+    """(lot, ระยะ SL, ระยะ TP) ของไม้ถัดไป"""
+    sl = rules["sl_atr"] * atr
+    tp, lot = rules["rr"] * sl, rules["lot"]
+    if deficit > 0 and method != "none":
+        need = deficit + rules["daily_goal_usd"]
+        if method in ("split", "strict"):
+            need = deficit / rules["split_parts"] + rules["daily_goal_usd"]
+        if method == "wider":
+            tp = min(max(tp, need / (lot * contract)), rules["max_rr"] * sl)
+        else:
+            raw = need / (tp * contract)
+            lot = min(max(lot, math.ceil(round(raw * 100, 6)) / 100), rules["max_lot"])
+    return lot, sl, tp
+
+
+def allowed(method: str, deficit: float, side: int, h4: int) -> bool:
+    return not (method == "strict" and deficit > 0 and h4 != side)
+
+
+def can_open(rules: dict, weekday: int, minute: int, spread: float, today_pnl: float, today_trades: int) -> bool:
     return (weekday < 5 and minutes(rules["session_start_utc"]) <= minute < minutes(rules["session_end_utc"])
-            and spread <= rules["max_spread"] and today_pnl < rules["daily_goal_usd"])
+            and spread <= rules["max_spread"] and today_pnl < rules["daily_goal_usd"]
+            and today_trades < rules["max_trades_per_day"])
 
 
-def next_deficit(deficit: float, basket_pnl: float) -> float:
-    return max(0.0, deficit - basket_pnl)
+def next_deficit(deficit: float, pnl: float) -> float:
+    return max(0.0, deficit - pnl)
