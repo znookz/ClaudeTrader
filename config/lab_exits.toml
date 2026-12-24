@@ -1,0 +1,10 @@
+# Parameters of backtests/lab_exits (spec.md). Fixed before the first run; changing one is a new trial.
+bars_m1 = 1000000
+# bars below this UTC date = window "old", from this date = window "trial30"
+split_date = "2026-09-11"
+# first day that is excluded (partial day at the time of the test)
+end_date = "2026-12-24"
+# rule C: move the stop to entry after this many R
+be_trigger_r = 1.0
+t_min = 2.4
+out_dir = "backtests/lab_exits"

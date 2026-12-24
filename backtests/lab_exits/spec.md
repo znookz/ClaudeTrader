@@ -1,0 +1,29 @@
+# lab_exits: early-exit rules on lab_bot entries (trials 35-37)
+
+Pre-registered 2026-12-24, before any run. Requested by the user: close a trade before the stop when the chart looks like it is reversing. Does not change any running bot.
+
+## Question
+On the same entries, does an early-exit rule give a better result per trade than leaving the trade to SL / TP / 20:45 UTC?
+
+## Method
+- Entries: `lab_bot` replay with its live rules (`config/lab_bot.toml`), so the same signals, gates, SL and TP. The replay balance is set very high so the daily loss limit never changes which entries are taken (at 0.01 lot it does not bind on the real account either).
+- Each entry is then resolved four times, independently: `hold`, `A`, `B`, `C`. Paired comparison, so slot limits cannot give one rule different trades.
+- Daily-limit closes are not applied in the resolution (same for all four).
+- Costs: bar spread and `replay.slippage` per side.
+- Data: XAUUSDm M1, up to 1,000,000 bars from MT5. Window `old` = before 2026-09-11 (never used by lab_bot). Window `trial30` = 2026-09-11 to 2026-12-23. The partial day 2026-12-24 is excluded.
+
+## Rules (long; short is the mirror image)
+All M1. A rule exit fills at the next bar's open; SL and TP inside a bar are checked first.
+- **A, structure broken:** M1 closes below the latest confirmed swing low (window `signals.swing_window_m1`) whose pivot bar formed at or after the entry bar.
+- **B, back through the entry zone:** M1 closes below the lower edge of the zone that gave the signal (for a break setup, the broken level).
+- **C, stop to entry:** after a bar reaches entry + 1R, the stop moves to the entry price from the next bar. TP stays.
+
+## Decision (fixed)
+A rule is **better than hold** only if all of these hold:
+1. Pooled mean difference in R per trade (rule minus hold) > 0 with t >= 2.4, standard error clustered by day (three comparisons).
+2. The difference is > 0 in both windows.
+3. The difference is > 0 in every calendar year.
+
+Otherwise: **not shown**. Being better than hold is not being profitable: a rule is profitable only if its own mean R > 0 with t >= 2.4.
+
+Nothing here changes a bot. Adopting a rule is a separate user decision.
