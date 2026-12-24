@@ -27,3 +27,15 @@ A rule is **better than hold** only if all of these hold:
 Otherwise: **not shown**. Being better than hold is not being profitable: a rule is profitable only if its own mean R > 0 with t >= 2.4.
 
 Nothing here changes a bot. Adopting a rule is a separate user decision.
+
+## Result (2026-12-24)
+19,295 entries, 2024-02-27 to 2026-12-23. **None is better than hold; none, including hold, is profitable.**
+
+| Rule | Win | Mean R | Diff vs hold (t) | USD at 0.01 lot |
+|---|---|---|---|---|
+| hold | 35.9% | -0.134 | - | -7,122 |
+| A | 32.8% | -0.145 | -0.011 (-2.05) | -7,843 |
+| B | 27.3% | -0.148 | -0.014 (-2.85) | -8,205 |
+| C | 30.4% | -0.136 | -0.002 (-0.51) | -7,300 |
+
+A and C were ahead of hold in the `trial30` window only (+0.017R t 1.3, +0.018R t 1.8) and behind on the much longer `old` window. Full numbers: `report.json`, `trades.csv`.
