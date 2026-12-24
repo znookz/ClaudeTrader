@@ -7,4 +7,7 @@ end_date = "2026-12-24"
 # rule C: move the stop to entry after this many R
 be_trigger_r = 1.0
 t_min = 2.4
+# rule D: take profit at this many R; rule F: cut on a broken swing only with at least this many R in profit
+tp_r = 1.0
+lock_min_r = 0.5
 out_dir = "backtests/lab_exits"

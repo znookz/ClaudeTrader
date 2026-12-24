@@ -35,6 +35,19 @@ class ExitRules(unittest.TestCase):
         self.assertEqual(run(data, "C"), (100.0, "be", 1))
         self.assertIsNone(run(data, "hold"))
 
+    def test_nearer_target_takes_profit_at_1r(self):
+        data = bars([(100, 102.1, 99.9, 102)])
+        self.assertEqual(run(data, "D"), (102.0, "tp", 0))
+
+    def test_trailing_locks_entry_after_1r(self):
+        data = bars([(100, 102.2, 100.1, 102), (102, 102, 99, 99.5)])
+        self.assertEqual(run(data, "E"), (100.0, "be", 1))
+
+    def test_profit_lock_ignores_a_break_without_profit(self):
+        data = bars([(100, 101, 99.6, 100.5), (100.5, 101, 99.2, 100), (100, 101, 99.8, 100.4),
+                     (100.4, 100.5, 98.9, 99.0), (99.1, 99.5, 98.5, 99)])
+        self.assertIsNone(run(data, "F"))
+
     def test_short_mirrors_long(self):
         data = bars([(100, 101.5, 99.5, 101.2), (101.3, 101.5, 101, 101.2)])
         got = run(data, "B", side=-1, sl=102.0, tp=97.0, zone_lo=100.5, zone_hi=101.0)

@@ -1,6 +1,7 @@
 """python -m backtests.lab_exits.run : กติกาปิดก่อน A/B/C เทียบกับแบบไม่แตะ บนไม้ชุดเดียวกันของ lab_bot (ดู spec.md)
 
 อ่านข้อมูลจาก MT5 อย่างเดียว ไม่ส่งออเดอร์"""
+import argparse
 import csv
 import json
 import tempfile
@@ -14,7 +15,7 @@ from lab_bot.engine import DAY, LONG, Engine
 from tools.console import use_utf8_output
 from tools.data.config import REPO_ROOT
 
-RULES = ("hold", "A", "B", "C")
+SETS = {"loss": ("hold", "A", "B", "C"), "profit": ("hold", "D", "E", "F")}
 
 
 def pivots(bars, window: int):
@@ -32,11 +33,13 @@ def pivots(bars, window: int):
 
 
 def resolve(bars, start: int, trade: dict, rule: str, lows: dict, highs: dict, slip: float, flat: int,
-            be_r: float):
+            be_r: float, tp_r: float = 1.0, lock_r: float = 0.5):
     """(ราคาออก, เหตุผล, index แท่งที่ออก) ของไม้ที่เข้าที่ราคาเปิดของ bars[start] · None = ข้อมูลหมดก่อนจบ"""
     side, entry, sl, tp = trade["side"], trade["entry"], trade["sl"], trade["tp"]
     risk = abs(entry - sl)
     day = bars[start].t // DAY
+    if rule == "D":  # TP ใกล้ขึ้น
+        tp = entry + side * tp_r * risk
     swing = None
     pending = moved = False
     for j in range(start, len(bars)):
@@ -54,11 +57,22 @@ def resolve(bars, start: int, trade: dict, rule: str, lows: dict, highs: dict, s
                 return max(b.open + b.spread, sl) + slip, "be" if moved else "sl", j
             if b.low + b.spread <= tp:
                 return tp, "tp", j
-        if rule == "A":
+        if rule in ("A", "E", "F"):
             found = (lows if side == LONG else highs).get(j)
             if found and found[0] >= start:
                 swing = found[1]
-            pending = swing is not None and (b.close - swing) * side < 0
+            broken = swing is not None and (b.close - swing) * side < 0
+            gain = (b.close + ask_add - entry) * side
+            if rule == "A":
+                pending = broken
+            elif rule == "F":  # ตัดเฉพาะตอนที่ยังมีกำไรพอ
+                pending = broken and gain >= lock_r * risk
+            else:  # E: ถึง be_r แล้วเลื่อน SL มาทุน และตาม swing ที่สูงขึ้น
+                best = b.high if side == LONG else b.low + b.spread
+                if (best - entry) * side >= be_r * risk and (entry - sl) * side > 0:
+                    sl, moved = entry, True
+                if moved and swing is not None and (swing - sl) * side > 0:
+                    sl = swing
         elif rule == "B":
             edge = trade["zone_lo"] if side == LONG else trade["zone_hi"]
             pending = (b.close - edge) * side < 0
@@ -111,6 +125,10 @@ def stats(rows: list[dict], rule: str) -> dict:
 
 def main() -> None:
     use_utf8_output()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--set", default="loss", choices=SETS)
+    name = ap.parse_args().set
+    rules, suffix = SETS[name], "" if name == "loss" else f"_{name}"
     lab = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
     cfg = tomllib.loads((REPO_ROOT / "config" / "lab_exits.toml").read_text(encoding="utf-8"))
 
@@ -148,7 +166,8 @@ def main() -> None:
     lows, highs = pivots(m1, lab["signals"]["swing_window_m1"])
     rows = []
     for e in rec.entries:
-        results = {k: resolve(m1, e["i"], e, k, lows, highs, slip, flat, cfg["be_trigger_r"]) for k in RULES}
+        results = {k: resolve(m1, e["i"], e, k, lows, highs, slip, flat, cfg["be_trigger_r"], cfg["tp_r"],
+                              cfg["lock_min_r"]) for k in rules}
         if any(v is None for v in results.values()):
             continue
         when = datetime.fromtimestamp(e["t"], timezone.utc)
@@ -161,7 +180,7 @@ def main() -> None:
         rows.append(row)
 
     report = {"first": rows[0]["open_utc"], "last": rows[-1]["open_utc"], "trades": len(rows), "rules": {}}
-    for rule in RULES:
+    for rule in rules:
         entry = {"pooled": stats(rows, rule)}
         for key in ("window", "year"):
             for value in sorted({x[key] for x in rows}):
@@ -175,8 +194,8 @@ def main() -> None:
         report["rules"][rule] = entry
 
     out = REPO_ROOT / cfg["out_dir"]
-    (out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
-    with open(out / "trades.csv", "w", encoding="utf-8", newline="") as f:
+    (out / f"report{suffix}.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    with open(out / f"trades{suffix}.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)

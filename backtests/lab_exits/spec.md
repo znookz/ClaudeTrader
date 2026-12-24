@@ -28,7 +28,7 @@ Otherwise: **not shown**. Being better than hold is not being profitable: a rule
 
 Nothing here changes a bot. Adopting a rule is a separate user decision.
 
-## Result (2026-12-24)
+## Result A-C (2026-12-24)
 19,295 entries, 2024-02-27 to 2026-12-23. **None is better than hold; none, including hold, is profitable.**
 
 | Rule | Win | Mean R | Diff vs hold (t) | USD at 0.01 lot |
@@ -39,3 +39,9 @@ Nothing here changes a bot. Adopting a rule is a separate user decision.
 | C | 30.4% | -0.136 | -0.002 (-0.51) | -7,300 |
 
 A and C were ahead of hold in the `trial30` window only (+0.017R t 1.3, +0.018R t 1.8) and behind on the much longer `old` window. Full numbers: `report.json`, `trades.csv`.
+
+## Profit-taking rules (trials 38-40), pre-registered 2026-12-24 after seeing A-C
+User: there must be a point to give up the full TP and secure profit. Same entries, data, costs and decision as above (`--set profit`). Since A-C were already seen on this data, a pass here would be weaker evidence.
+- **D, nearer target:** TP at +1R instead of 1.5R.
+- **E, trailing:** after a bar reaches +1R the stop moves to entry, then up to each higher confirmed M1 swing low formed while holding (short: mirrored). TP stays.
+- **F, cut the reversal while in profit:** rule A's swing break, only when that bar closes at least +0.5R in profit.
