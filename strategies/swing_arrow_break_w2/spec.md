@@ -12,3 +12,6 @@ Two windows are fixed in advance: w2 (the value on the user's chart, trial 33) a
 ## Falsification
 `config/backtest.toml [criteria]` on in-sample. The holdout is not opened unless in-sample passes.
 Prior evidence against: swing_break (trial 18) and two other breakout families failed. 32 variants tried before these.
+
+## Result (2026-12-24, in-sample; holdout not opened)
+**FAIL.** 1372 trades, win 37.0%, PF 0.83, net -126.7R (-0.092R per trade), gross -24.7R, max drawdown 74.73%. Random-entry p and other failed criteria: see the report in `backtests/swing_arrow_break_w2/`.
