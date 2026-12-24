@@ -45,3 +45,14 @@ User: there must be a point to give up the full TP and secure profit. Same entri
 - **D, nearer target:** TP at +1R instead of 1.5R.
 - **E, trailing:** after a bar reaches +1R the stop moves to entry, then up to each higher confirmed M1 swing low formed while holding (short: mirrored). TP stays.
 - **F, cut the reversal while in profit:** rule A's swing break, only when that bar closes at least +0.5R in profit.
+
+## Result D-F (2026-12-24)
+Same 19,295 entries. **None is better than hold; none is profitable.**
+
+| Rule | Win | Mean R | Diff vs hold (t) | USD at 0.01 lot |
+|---|---|---|---|---|
+| D (TP 1R) | 44.2% | -0.136 | -0.001 (-0.25) | -7,570 |
+| E (trailing) | 36.5% | -0.137 | -0.003 (-0.70) | -7,288 |
+| F (cut in profit) | 37.4% | -0.138 | -0.004 (-1.67) | -7,425 |
+
+Full numbers: `report_profit.json`.
