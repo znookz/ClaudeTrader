@@ -1,0 +1,30 @@
+# swing_arrow_break_w5: enter when M15 closes beyond the latest CT_Swing arrow (InpWindow=5). Trial 34. Spec: spec.md
+profile = "intraday"
+htf_trend = false
+
+# H1 trend from confirmed swing highs/lows (HH+HL = up, LH+LL = down)
+h1_swing_window = 3
+# M15 swing points used as the lines to break
+swing_window = 5
+atr_period = 14
+level_max_age_bars = 96
+break_buffer_atr = 0.0
+sl_buffer_atr = 0.1
+min_stop_atr = 1.0
+max_stop_atr = 3.0
+rr = 2.0
+sensitivity_exclude = ["h1_swing_window"]
+
+[timeframes]
+direction = "H1"
+signal = "M15"
+
+# Team default day session.
+[intraday]
+session_start_utc = "07:00"
+last_entry_utc = "19:00"
+flat_time_utc = "20:45"
+news_block_before_min = 30
+news_block_after_min = 60
+news_flat_before_min = 15
+limit_penetration_spread_multiple = 0.5

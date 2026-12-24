@@ -101,7 +101,7 @@ def generate_swing_break_signals(h1: pd.DataFrame, m15: pd.DataFrame, params: di
             stop_distance[t], stop_price[t], tp[t] = dist, stop, p["rr"] * dist
             kind, name, wing = ("ขึ้น", "แนวต้าน swing high", "HH+HL") if side == LONG else ("ลง", "แนวรับ swing low", "LH+LL")
             reason[t] = (f"เบรก{name} {line[1]:.2f} (ปิด M15 {close[t]:.2f} เหนือ/ใต้เส้น + {p['break_buffer_atr']:g}×ATR), "
-                         f"เทรนด์ H1 {kind} ({wing}) | SL {stop:.2f} (swing ฝั่งตรงข้าม), TP {p['rr']:g}R")
+                         f"{f'เทรนด์ H1 {kind} ({wing})' if p.get('htf_trend', True) else 'ไม่กรองเทรนด์'} | SL {stop:.2f} (swing ฝั่งตรงข้าม), TP {p['rr']:g}R")
             stats["accepted"] += 1
     if diag is not None:
         diag.update(stats)
