@@ -20,3 +20,4 @@ journal/handbook_bot/
 journal/lab_bot/
 journal/recovery_bot/
 backtests/lab_exits/trades*.csv
+backtests/handbook_exits/trades.csv

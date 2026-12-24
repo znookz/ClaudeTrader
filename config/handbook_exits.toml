@@ -1,0 +1,16 @@
+# Parameters of backtests/handbook_exits (spec.md). Fixed before the first run; changing one is a new trial.
+variant = "multi"
+balance = 10000.0
+# bars each side that confirm an M15 swing (rules A, E, F)
+swing_n = 2
+# C, E: stop to entry after this many R; D: target in R; F: minimum profit in R
+be_trigger_r = 1.0
+tp_r = 1.0
+lock_min_r = 0.5
+# G: after price covers arm_frac of the way to TP, put the stop keep_frac of the way to TP
+arm_frac = 0.5
+keep_frac = 0.25
+t_min = 2.65
+split_date = "2025-09-15"
+min_trades = 100
+out_dir = "backtests/handbook_exits"
