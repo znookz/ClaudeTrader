@@ -19,3 +19,18 @@ A moved stop applies from the next bar; SL before TP inside a bar; costs, swap, 
 
 ## Decision (fixed)
 **Better than hold** only if: at least 100 paired trades, mean difference in net R > 0 with t >= 2.65 (six comparisons, clustered by day), and difference > 0 both before and from 2025-09-15. Profitable only if the rule's own mean R > 0 with t >= 2.65. `multi` had not been backtested before; its `hold` result is reported as it comes.
+
+## Result (2026-12-24)
+1,569 paired trades, 2022-09-29 to 2026-12-21. **No rule is better than hold; none is profitable.**
+
+| Rule | Win | Mean R | Diff vs hold (t) | Replay: orders, net R, USD from 10,000 |
+|---|---|---|---|---|
+| hold | 43.1% | +0.001 | - | 1,569, +1.2, -477 |
+| A | 40.2% | -0.018 | -0.019 (-1.4) | 1,674, -42.3, -3,974 |
+| C | 39.5% | +0.004 | +0.003 (0.4) | 1,583, -6.9, -1,356 |
+| D | 48.8% | -0.020 | -0.021 (-1.6) | 1,659, -39.6, -3,883 |
+| E | 43.5% | +0.002 | +0.002 (0.2) | 1,602, -7.8, -1,669 |
+| F | 43.7% | +0.002 | +0.002 (0.5) | 1,565, -12.4, -1,829 |
+| G | 52.6% | -0.024 | -0.024 (-1.7) | 1,694, -46.9, -4,215 |
+
+First backtest of `multi`: about break-even (+0.001R per trade, se 0.027). Full numbers: `report.json`.
