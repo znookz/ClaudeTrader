@@ -11,6 +11,7 @@ from dataclasses import asdict
 from tools.console import use_utf8_output
 from tools.data.config import REPO_ROOT
 from tools.execution.broker import MT5Broker
+from tools.execution.early_close import entries_blocked, must_be_flat
 
 from .book import PaperBook, Trade, append_trade, entry_block, limit_hit, minutes, stop_and_target, utc_minute
 from .engine import DAY, H1, LONG, M1, M15, Bar, Engine
@@ -155,7 +156,7 @@ class Live:
             self.halted_day = day
             self._save()
             self.log("daily_limit", day_start=day_start, pnl=round(pnl, 2))
-        flat = utc_minute(now) >= minutes(self.cfg["risk"]["flat_utc"])
+        flat = utc_minute(now) >= minutes(self.cfg["risk"]["flat_utc"]) or must_be_flat(now)
         for p in positions:
             opened_before_today = int(p.open_time.timestamp()) // DAY < day
             if flat or opened_before_today or self.halted_day == day:
@@ -167,6 +168,9 @@ class Live:
         if now - sig.t > self.cfg["run"]["max_entry_delay_seconds"]:
             return
         if (self.dir / self.cfg["files"]["stop_file"]).exists() or self.halted_day == int(now) // DAY:
+            return
+        if entries_blocked(now):
+            self.log("skip", why="early_close", setup=sig.setup, level=sig.level)
             return
         q = self.broker.quote(self.symbol)
         entry = q.ask if sig.side == LONG else q.bid

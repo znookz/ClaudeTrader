@@ -37,6 +37,7 @@ from tools.strategy.loader import load_params, load_strategy
 
 from .broker import Broker, MT5Broker
 from .config import Paths, load_execution_config, resolve_paths
+from .early_close import entries_blocked, must_be_flat
 from .journal import append_trade, load_json, log_event, save_json
 from .smoke import run_smoke
 from .safety import ExecutionBlocked, check_backtest_gate, check_mode, is_halted
@@ -202,7 +203,7 @@ def _enforce_session(ctxs: list[Context], state: dict, now: datetime, log) -> No
     trade = state["open_trade"]
     close_after = (trade or {}).get("close_after")
     reason = None
-    if any(masks(c)[1] for c in _owners(ctxs, trade)):
+    if must_be_flat(now.timestamp()) or any(masks(c)[1] for c in _owners(ctxs, trade)):
         reason = REASON_FLAT
     elif close_after and pd.Timestamp(now) >= pd.Timestamp(close_after):
         reason = REASON_TIME
@@ -214,7 +215,7 @@ def _enforce_session(ctxs: list[Context], state: dict, now: datetime, log) -> No
                 trade["closing_reason"] = reason
     if state.get("pending_order"):
         owner_masks = [masks(c) for c in _owners(ctxs, state["pending_order"])]
-        if any(blocked or flat for blocked, flat in owner_masks):
+        if entries_blocked(now.timestamp()) or any(blocked or flat for blocked, flat in owner_masks):
             _cancel_pending(ctx, state, log, "flat" if any(flat for _, flat in owner_masks) else "news_blackout")
 
 
@@ -248,6 +249,9 @@ def _try_entry(ctx: Context, ctxs: list[Context], state: dict, risk_state, d1, h
         return
     if is_halted(ctx.paths.halt_file):
         log("blocked_halt_file")
+        return
+    if entries_blocked(now.timestamp()):
+        log("blocked_early_close")
         return
     unsupported = _unsupported_signal(row)
     if unsupported:

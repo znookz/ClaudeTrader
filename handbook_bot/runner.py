@@ -14,6 +14,8 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
+from tools.execution.early_close import entries_blocked, must_be_flat
+
 from .config import ROOT, load, rules_from, to_ticks
 from .data import TIMEFRAMES, to_bars
 from .engine import FAIL_OTHER, OPENED, Engine, Outcome, Signal
@@ -146,6 +148,8 @@ class Runner:
         out = []
         if (self.folder / self.cfg["files"]["stop_file"]).exists():
             out.append("SYS:มีไฟล์ STOP")
+        if entries_blocked(self.server_now()):
+            out.append("SYS:ใกล้เวลาตลาดปิดเร็ว (config/early_close.toml)")
         if self.state.d["halt"]:
             out.append(f"SYS:หยุดเพราะผิดปกติ ({self.state.d['halt']})")
         out += [f"SYS:{b}" for b in self.c.trade_blockers()]
@@ -287,7 +291,7 @@ class Runner:
             if not saved["problem"] and (abs(p.sl - plan.sl * k) > k / 2 or abs(p.tp - plan.tp * k) > k / 2 or p.volume != plan.lot):
                 saved["problem"] = "SL/TP/Lot ถูกแก้จากภายนอก"
                 self.halt(saved["problem"])
-            if saved["deadline"] and self.server_now() >= saved["deadline"]:
+            if (saved["deadline"] and self.server_now() >= saved["deadline"]) or must_be_flat(self.server_now()):
                 if self.orders.close(p):
                     saved["closed_by_bot"] = True
                 else:
