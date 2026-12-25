@@ -1,7 +1,8 @@
 # Owned by data-engineer. Read by tools/data.
 
 [market]
-symbols = ["XAUUSDm", "EURUSDm"]
+# USDJPYm and EURAUDm: research data only (trial 47, 2026-12-25); no bot trades them.
+symbols = ["XAUUSDm", "EURUSDm", "USDJPYm", "EURAUDm"]
 timeframes = ["D1", "H4", "H1", "M15", "M5"]
 history_years = 10
 data_dir = "data"

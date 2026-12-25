@@ -32,3 +32,5 @@ max_levels_per_side = 4
 [levels.round_step]
 XAUUSDm = 50
 EURUSDm = 0.01
+USDJPYm = 1
+EURAUDm = 0.01

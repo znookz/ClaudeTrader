@@ -22,3 +22,4 @@ journal/manual/
 journal/recovery_bot/
 backtests/lab_exits/trades*.csv
 backtests/handbook_exits/trades.csv
+backtests/trend_basket/trades.csv

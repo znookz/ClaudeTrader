@@ -1,0 +1,23 @@
+# Owned by backtester. Read by backtests/trend_basket/run.py (trial 47). Fixed before the first run; see its spec.md.
+strategy = "donchian_trend"
+symbols = ["USDJPYm", "EURUSDm", "EURAUDm"]
+# Guards against parameter changes. The first test (backtests/donchian_trend) had 1d0567103fae; the only difference is
+# that M5 was later added to [timeframe_hours] in market.toml, which this strategy does not use (compared 2026-12-25).
+params_hash = "b303a08f1fef"
+# Same boundary as the first donchian_trend test: everything after this bar is the holdout.
+in_sample_last_bar = "2024-01-10T16:00:00+00:00"
+
+[swap]
+# Second cost case: this annual percentage of price is charged on BOTH sides (broker swaps change over time).
+conservative_annual_pct = 3.0
+
+[criteria]
+# Thresholds not listed here come from config/backtest.toml [criteria] and config/risk.toml.
+min_trades = 100
+min_positive_symbols = 2
+holdout_min_trades = 30
+
+[executability]
+# Planned real start capital (USD) and risk per trade, for the share of trades the minimum lot would allow.
+capital = 1000
+risk_pct = 1.0
