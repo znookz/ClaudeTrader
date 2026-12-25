@@ -105,3 +105,10 @@ Format: **Problem** -> **Cause** -> **Handling**.
 - Problem: the first live run of `tools/manual_journal` could compute R for only 1 of the user's 9 manual trades.
 - Cause: the opening order keeps only the SL sent with it; the user opens first and sets the SL afterwards, and position modifications are not in the order or deal history.
 - Handling: `--watch` stores the first SL it sees per position. Trades without a known SL stay "unknown"; never estimate R from the closing SL, it may have been moved.
+
+## 2026-12-25 trend_basket: H4 breakout trend following on three currency pairs (trial 47)
+- `donchian_trend` unchanged on USDJPY + EURUSD + EURAUD, pre-registered, in-sample 2016-12 to 2024-01: 128 trades, -0.211R per trade (se 0.111), PF 0.63, gross -21.6R, random-baseline p = 0.97 (random -0.032R), 0 of 3 pairs and 0 of 8 parameter variants positive -> NOT SUPPORTED, holdout not opened. Low cost (0.043R per trade) and a minimum lot that fits 1,000 USD do not create an edge. The gold result of the same rule (+0.09R, 57 trades) did not carry over. 47 variants tried, none supported.
+- Forex spread relative to an M15 stop is 4-6 times that of gold on this account; do not port the M1/M15 gold bots to currencies.
+- Broker swap in `symbol_info` is a snapshot (gold long was -473.9, -205.7 and 0.0 points within four days). A swing backtest that depends on it needs a second, conservative swap case.
+- `symbol_info` read right after `symbol_select` on a new symbol can return `trade_tick_value` 0: read it again before saving.
+- `params_hash` includes `timeframe_hours` from `config/market.toml`, so adding a timeframe changes the hash of every strategy although no rule changed. Compare the parameters before concluding that a strategy differs.

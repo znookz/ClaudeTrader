@@ -34,3 +34,32 @@ The pairs were chosen for low spread relative to volatility, low correlation wit
 - Any criterion fails -> **NOT SUPPORTED**. The holdout stays closed, no parameter is changed, no single pair is picked out of the basket.
 - All hold -> the holdout is opened once: at least 30 trades, mean net R > 0 and PF >= 1.0 -> **SUPPORTED**, otherwise NOT SUPPORTED. Supported means "worth a paper test", not "profitable".
 - Limit of the test: with about 150 trades and a spread of about 1.3R per trade the standard error is about 0.11R, so only an edge of about +0.3R per trade would be detected reliably. A fail does not prove the edge is zero.
+
+## Result (2026-12-25): NOT SUPPORTED
+In-sample 2016-12-21 to 2024-01-10, run once after the commit above. 8 of 9 criteria failed; the holdout was not opened.
+
+| | Trades | Net R | Mean R (se) | PF | Win |
+|---|---|---|---|---|---|
+| Basket | 128 | -27.0 | -0.211 (0.111) | 0.63 | 24% |
+| USDJPY | 46 | -2.6 | -0.056 (0.210) | 0.89 | 26% |
+| EURUSD (known before) | 46 | -13.4 | -0.290 (0.181) | 0.51 | 26% |
+| EURAUD | 36 | -11.1 | -0.309 (0.181) | 0.50 | 19% |
+| USDJPY + EURAUD | 82 | -13.7 | -0.167 (0.142) | 0.70 | 23% |
+
+| Criterion | Value | |
+|---|---|---|
+| 1 trades >= 100 | 128 | pass |
+| 2 PF >= 1.2 | 0.63 | fail |
+| 3 random p <= 0.05 | 0.966 (random -0.032R) | fail |
+| 4 positive pairs >= 2 | 0 | fail |
+| 5 costs x2 PF >= 1.0 | 0.50 | fail |
+| 6 conservative swap PF >= 1.0 | 0.56 | fail |
+| 7 positive slices >= 60% | 20% (1 of 5; the first has no trades, indicator warm-up) | fail |
+| 8 positive variants >= 60% | 0% (0 of 8) | fail |
+| 9 drawdown <= 10% | 25.8% | fail |
+
+- Cost is not the reason: gross -21.6R, average cost 0.043R per trade.
+- Random entries with the same stops and holding times did better than the breakout.
+- The minimum lot fits 1% of 1,000 USD in 91% of the trades, so feasibility was not the problem.
+- Trading the opposite direction because this lost would be a post-hoc idea: a new trial with its own spec.
+- `trades.csv` is not committed; `run.py` rebuilds it.
