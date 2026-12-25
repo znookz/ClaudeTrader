@@ -14,6 +14,9 @@ BOTS = [
     ("handbook_bot (ตามตำรา · โหมดตาม config/handbook_bot.toml)", ["handbook_bot.runner"]),
     ("lab_bot (ทดลอง M1)", ["lab_bot", "--send-orders"]),
 ]
+# ไม่ใช่บอทเทรด: อ่าน MT5 อย่างเดียว · "เปิดบอททั้งหมด" ไม่รวมตัวนี้
+JOURNAL = ("สมุดบันทึกไม้ที่เทรดเอง (อ่านอย่างเดียว + เตือนความเสี่ยง)", ["tools.manual_journal", "--watch"])
+PROGRAMS = [*BOTS, JOURNAL]
 
 
 def powershell(script: str) -> str:
@@ -24,14 +27,14 @@ def powershell(script: str) -> str:
 
 
 def running() -> list[list[int]]:
-    """PID ของแต่ละบอทที่รันอยู่ (ตามลำดับใน BOTS) · อ่านไม่ได้ = error เพื่อไม่ให้เปิดซ้อน"""
+    """PID ของแต่ละบอทที่รันอยู่ (ตามลำดับใน PROGRAMS) · อ่านไม่ได้ = error เพื่อไม่ให้เปิดซ้อน"""
     out = powershell("$ErrorActionPreference='Stop'; Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | "
                      "ForEach-Object { \"$($_.ProcessId)|$($_.CommandLine)\" }")
-    found: list[list[int]] = [[] for _ in BOTS]
+    found: list[list[int]] = [[] for _ in PROGRAMS]
     for line in out.splitlines():
         pid, _, command = line.partition("|")
         words = command.split()
-        for i, (_, args) in enumerate(BOTS):
+        for i, (_, args) in enumerate(PROGRAMS):
             if any(a == "-m" and b == args[0] for a, b in zip(words, words[1:])):
                 found[i].append(int(pid))
     return found
@@ -40,7 +43,7 @@ def running() -> list[list[int]]:
 def start(indexes: list[int]) -> None:
     pids = running()
     for i in indexes:
-        name, args = BOTS[i]
+        name, args = PROGRAMS[i]
         if pids[i]:
             print(f"  ข้าม {name}: รันอยู่แล้ว")
             continue
@@ -50,7 +53,7 @@ def start(indexes: list[int]) -> None:
 
 
 def status() -> None:
-    for (name, _), pids in zip(BOTS, running()):
+    for (name, _), pids in zip(PROGRAMS, running()):
         print(f"  [{'รันอยู่' if pids else 'ปิดอยู่'}] {name}")
 
 
@@ -75,14 +78,15 @@ def main() -> None:
         print(f"ไม่พบ {PYTHON}")
         return
     menu = {"1": lambda: start(list(range(len(BOTS)))), "2": lambda: start([0]), "3": lambda: start([1]),
-            "4": lambda: start([2]), "5": status, "6": stop}
+            "4": lambda: start([2]), "5": status, "6": stop, "7": lambda: start([len(BOTS)])}
     while True:
         print("\n===== ClaudeTrader (demo) =====")
         print("1) เปิดบอททั้งหมด")
         for n, (name, _) in enumerate(BOTS, start=2):
             print(f"{n}) เปิดเฉพาะ {name}")
         print("5) ดูสถานะ")
-        print("6) ปิดบอททั้งหมด")
+        print("6) ปิดบอททั้งหมด (รวมสมุดบันทึก)")
+        print(f"7) เปิด{JOURNAL[0]}")
         print("0) ออกจากเมนู (บอทยังรันต่อ)")
         choice = input("เลือก: ").strip()
         if choice == "0":

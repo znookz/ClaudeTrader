@@ -47,6 +47,7 @@ Routing, the path from strategy idea to demo bot, and hard stops: skill `team-wo
 - `bot/` execution bot
 - `handbook_bot/` separate bot for the handbook rules (dry_run/demo only; see `llm-docs/handbook-bot-schema.md`)
 - `recovery_bot/` experimental loss-recovery bot (one trade at a time) (demo only; see `llm-docs/recovery-bot-schema.md`)
+- `tools/manual_journal/` read-only journal of the user's own MT5 trades, with risk alerts (see `llm-docs/manual-journal-schema.md`)
 - `journal/` trade logs and reviews
 - `config/` risk limits, symbols, timeframes
 - `llm-docs/` LLM-facing reference (English, must start with a `trigger:` line)

@@ -100,3 +100,8 @@ Format: **Problem** -> **Cause** -> **Handling**.
 - Problem: all three bots flatten at 20:45 UTC, but gold stops trading at about 18:30 UTC on 24 Dec (last XAUUSDm M1 bar 18:29 in 2024 and 2025). Open trades would have been held over Christmas with gap risk.
 - Cause: flat times are fixed per day; handbook_bot also stores the deadline in the position state, so a config change does not move it for an open trade.
 - Handling: `config/early_close.toml` (date -> close time) read on every poll through `tools/execution/early_close.py`; no entries from 60 min before, all bot trades closed from 30 min before. Add future early-close dates there after checking past M1 bars. Backtests do not use it. Manual trades are not touched.
+
+## 2026-12-25 MT5 history does not contain an SL set after opening
+- Problem: the first live run of `tools/manual_journal` could compute R for only 1 of the user's 9 manual trades.
+- Cause: the opening order keeps only the SL sent with it; the user opens first and sets the SL afterwards, and position modifications are not in the order or deal history.
+- Handling: `--watch` stores the first SL it sees per position. Trades without a known SL stay "unknown"; never estimate R from the closing SL, it may have been moved.
