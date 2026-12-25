@@ -1,6 +1,8 @@
 """สมุดบันทึกไม้มือ: คิดความเสี่ยง/R ถูก เตือนถูก และไม่มีทางส่งออเดอร์"""
 import csv
+import json
 import tempfile
+import tkinter as tk
 import tomllib
 import unittest
 from datetime import datetime, timezone
@@ -10,6 +12,8 @@ from unittest.mock import patch
 
 from tools.manual_journal import __main__ as app
 from tools.manual_journal.alerts import AlertTracker, find_alerts
+from tools.manual_journal.note_window import NoteWindow
+from tools.manual_journal.notes import NoteBook, Prompter
 from tools.manual_journal.reader import live_positions, read_trades
 
 NOW = datetime(2026, 12, 25, tzinfo=timezone.utc)
@@ -145,7 +149,7 @@ class AlertTest(unittest.TestCase):
         self.assertEqual([t.update(alert, s) for s in (0, 59, 60, 65)], [[], [], ["x"], []])
 
 
-class JournalTest(unittest.TestCase):
+class JournalCase(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.mt5 = FakeMT5()
@@ -158,6 +162,8 @@ class JournalTest(unittest.TestCase):
         with open(self.dir / "trades.csv", encoding="utf-8-sig", newline="") as f:
             return list(csv.DictReader(f))
 
+
+class JournalTest(JournalCase):
     def test_sl_set_later_survives_restart_and_history_lag(self):
         m, j = self.mt5, self.journal()
         m.open(1, 0, 0, 0.01, 3600.0, 0.0)
@@ -187,6 +193,7 @@ class JournalTest(unittest.TestCase):
 
     def test_alert_is_delivered_when_csv_is_locked(self):
         self.mt5.live(1, 0, 1.0, 3600.0, 3590.0)
+        self.cfg["notes"]["ask"] = False  # ไม่เปิดหน้าต่างจริงระหว่างเทสต์
         j = self.journal()
         shown = []
         with patch.object(app, "merge_csv", side_effect=PermissionError("locked")), patch.object(app, "popup", shown.append), \
@@ -213,6 +220,164 @@ class JournalTest(unittest.TestCase):
         for f in Path(app.__file__).parent.glob("*.py"):
             for word in ("order_send", "order_check", "TRADE_ACTION"):
                 self.assertNotIn(word, f.read_text(encoding="utf-8"), f.name)
+
+
+class FakeWindow:
+    """แทน process ของหน้าต่าง"""
+
+    def __init__(self, title, cfg):
+        self.title, self.returncode, self.out, self.terminated = title, None, "", False
+
+    def answer(self, value, code=0):
+        self.out, self.returncode = json.dumps(value), code
+
+    def poll(self):
+        return self.returncode
+
+    def communicate(self):
+        return self.out, "Traceback\nTclError: boom"
+
+    def terminate(self):
+        self.terminated = True
+
+
+class NotesTest(JournalCase):
+    def setUp(self):
+        super().setUp()
+        self.windows = []
+
+        def opener(title, cfg):
+            self.windows.append(FakeWindow(title, cfg))
+            return self.windows[-1]
+
+        self.prompter = Prompter(self.cfg["notes"], opener)
+
+    def step(self, j, now):
+        live, _ = j.check(now)
+        app.ask_reasons(j, self.prompter, live)
+        return j.record(live, now)
+
+    def open_trade(self, pid, t=0):
+        self.mt5.open(pid, t, 0, 0.01, 3600.0, 3590.0)
+        self.mt5.live(pid, 0, 0.01, 3600.0, 3590.0)
+
+    def close_trade(self, pid, profit, t=50):
+        self.mt5.positions = [p for p in self.mt5.positions if p.identifier != pid]
+        self.mt5.deal(pid, t, 1, 1, 0.01, 3600.0 + profit, profit=profit)
+
+    def test_asks_once_per_trade_one_window_at_a_time(self):
+        j = self.journal()
+        self.open_trade(1)
+        self.open_trade(2, 5)
+        self.step(j, 0)
+        self.step(j, 5)
+        self.assertEqual([w.title for w in self.windows], ["BUY 0.01 XAUUSDm ที่ 3600"])
+        self.windows[0].answer({"setup": "เบรก", "note": " หลุด \n กรอบ | H1 "})
+        self.step(j, 10)
+        self.assertEqual(len(self.windows), 2)
+        self.windows[1].answer(None)  # ข้าม
+        for t in (15, 20, 25):
+            self.step(j, t)
+        self.assertEqual(len(self.windows), 2)
+        self.assertEqual([(x["setup"], x["note"], x["note_timing"]) for x in self.rows()], [("เบรก", "หลุด กรอบ | H1", "ก่อนปิดไม้"), ("", "", "")])
+        self.assertIn("หลุด กรอบ \\| H1", (self.dir / "summary.md").read_text(encoding="utf-8"))
+        self.prompter = Prompter(self.cfg["notes"], lambda *a: self.fail("ข้ามแล้วไม่ถามซ้ำหลังเปิดโปรแกรมใหม่"))
+        self.step(self.journal(), 0)
+
+    def test_setup_table_ignores_reasons_written_after_close(self):
+        j = self.journal()
+        for pid, profit in ((1, 20.0), (2, -10.0), (3, 30.0)):
+            self.open_trade(pid, pid)
+            self.step(j, pid * 100)
+            if pid < 3:
+                self.windows[-1].answer({"setup": "เบรก", "note": ""})
+                self.step(j, pid * 100 + 5)
+            self.close_trade(pid, profit)
+            self.step(j, pid * 100 + 10)
+        self.windows[-1].answer({"setup": "ข่าว", "note": ""})  # ตอบหลังไม้ปิดแล้ว
+        self.step(j, 400)
+        text = (self.dir / "summary.md").read_text(encoding="utf-8")
+        self.assertIn("| เบรก | 2 | 50% | +10.00 | +0.50 ± 1.50 | 2 | น้อยเกินไป |", text)
+        self.assertNotIn("| ข่าว | 1 |", text)
+        self.assertIn("ไม่นับ 1 ไม้", text)
+
+    def test_broken_window_does_not_stop_alerts_or_recording(self):
+        j = self.journal()
+        self.open_trade(1)
+        self.step(j, 0)
+        self.windows[0].answer(None, code=1)
+        with patch("builtins.print") as shown:
+            self.step(j, 5)
+        self.assertIn("boom", shown.call_args[0][0])
+        self.assertEqual(len(self.rows()), 1)
+        self.step(j, 10)
+        self.assertEqual(len(self.windows), 1)
+
+    def test_notes_from_another_process_are_not_overwritten(self):
+        j = self.journal()
+        self.open_trade(1)
+        self.open_trade(2, 5)
+        self.step(j, 0)
+        self.windows[0].answer(None)
+        self.step(j, 5)
+        other = NoteBook(self.dir / "notes.json")  # --notes ในอีกหน้าต่าง
+        other.add(j.account, 1, {"setup": "กลับตัว", "note": "x"}, True)
+        other.flush()
+        self.windows[1].answer({"setup": "เบรก", "note": ""})
+        self.step(j, 10)
+        self.assertEqual([x["setup"] for x in self.rows()], ["กลับตัว", "เบรก"])
+
+    def test_answer_survives_failed_write(self):
+        book = NoteBook(self.dir / "notes.json")
+        book.add("a", 1, {"setup": "เบรก", "note": ""}, True)
+        with patch("tools.manual_journal.notes.write_text", side_effect=PermissionError), self.assertRaises(PermissionError):
+            book.flush()
+        self.assertTrue(book.dirty)
+        book.flush()
+        self.assertEqual(NoteBook(self.dir / "notes.json").get("a", 1)["setup"], "เบรก")
+
+    def test_csv_from_before_notes_is_readable(self):
+        self.open_trade(1)
+        j = self.journal()
+        j.refresh(j.positions())
+        path = self.dir / "trades.csv"
+        rows = self.rows()
+        old = [c for c in rows[0] if c not in ("setup", "note", "note_timing")]
+        path.write_text(",".join(old) + "\n" + ",".join(rows[0][c] for c in old) + "\n", encoding="utf-8-sig")
+        self.mt5.info = NS(server="S", login=2, balance=1.0)
+        self.mt5.deals, self.mt5.orders, self.mt5.positions = [], [], []
+        self.open_trade(9)
+        j.refresh(j.positions())
+        self.assertEqual([(x["position_id"], x["setup"]) for x in self.rows()], [("1", ""), ("9", "")])
+
+    def test_window_is_closed_when_program_stops(self):
+        self.open_trade(1)
+        self.step(self.journal(), 0)
+        self.prompter.close()
+        self.assertTrue(self.windows[0].terminated)
+
+
+class WindowTest(unittest.TestCase):
+    def window(self):
+        root = tk.Tk()
+        root.withdraw()
+        return NoteWindow(root, {"title": "t", "setups": ["ก", "ข"], "max_length": 5})
+
+    def test_save_needs_a_setup_and_limits_length(self):
+        w = self.window()
+        w.save()
+        self.assertEqual((w.answer, str(w.save_button["state"])), (None, "disabled"))
+        w.root.children["!frame"].winfo_children()[2].invoke()  # ท่าที่สอง
+        w.entry.insert(0, "123456789")
+        w.entry.insert(0, "abc")
+        self.assertEqual(str(w.save_button["state"]), "normal")
+        w.save()
+        self.assertEqual(w.answer, {"setup": "ข", "note": "abc"})
+
+    def test_skip(self):
+        w = self.window()
+        w.root.destroy()
+        self.assertIsNone(w.answer)
 
 
 if __name__ == "__main__":

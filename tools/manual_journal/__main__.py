@@ -1,7 +1,8 @@
 """สมุดบันทึกไม้ที่เทรดเอง: อ่าน MT5 อย่างเดียว ไม่ส่ง ไม่แก้ ไม่ปิดออเดอร์
 
 python -m tools.manual_journal           อ่านประวัติครั้งเดียวแล้วสรุป
-python -m tools.manual_journal --watch   เฝ้าต่อเนื่อง บันทึกเมื่อไม้ปิด และเตือนเมื่อเสี่ยงเกินเพดาน"""
+python -m tools.manual_journal --watch   เฝ้าต่อเนื่อง บันทึกเมื่อไม้ปิด เตือนเมื่อเสี่ยงเกินเพดาน และถามเหตุผลเข้าไม้
+python -m tools.manual_journal --notes   ถามเหตุผลของไม้ล่าสุดที่ยังไม่มี"""
 import argparse
 import ctypes
 import json
@@ -17,6 +18,7 @@ from tools.report.daily import load_report_config
 from tools.risk.config import load_risk_config
 
 from .alerts import AlertTracker, find_alerts
+from .notes import NoteBook, Prompter, launch, read_answer
 from .reader import ReadError, account_key, live_positions, read_trades
 from .summary import merge_csv, render, write_text
 
@@ -56,10 +58,12 @@ class Journal:
         self.dir = folder or REPO_ROOT / cfg["files"]["dir"]
         self.state_file = self.dir / "state.json"
         self.first_sl = json.loads(self.state_file.read_text(encoding="utf-8")) if self.state_file.exists() else {}
+        self.notes = NoteBook(self.dir / "notes.json")
         a = cfg["alerts"]
         self.tracker = AlertTracker(a["no_sl_grace_seconds"], a["repeat_when_risk_grows"])
         self.account, self.open_ids, self.unresolved, self.refreshed = None, None, set(), 0.0
         self.closed_seen: set[str] | None = None
+        self.rows: list[dict] = []
 
     def positions(self):
         """ไม้มือที่เปิดอยู่ พร้อมจำ SL แรกที่เห็น (ใช้เมื่อตั้ง SL หลังเปิดไม้)"""
@@ -79,8 +83,9 @@ class Journal:
 
     def refresh(self, live) -> tuple[str, list[dict]]:
         """อ่านประวัติใหม่ เขียนไฟล์ · คืน (ข้อความสรุป, ไม้ที่เพิ่งปิด)"""
+        self.notes.reload()
         trades = read_trades(self.mt5, self.magic, self.first_sl.get(self.account, {}), self.server_tz, datetime.now(timezone.utc))
-        rows = [x for x in merge_csv(self.dir / "trades.csv", trades) if x["account"] == self.account]
+        self.rows = rows = [x for x in merge_csv(self.dir / "trades.csv", trades, self.notes.get) if x["account"] == self.account]
         text = render(rows, [t for _, t in find_alerts(live, self.limits).values()], self.limits, self.cfg["summary"], self.display_tz)
         write_text(self.dir / "summary.md", text)
         closed = {x["position_id"] for x in rows if x["status"] == "closed"}
@@ -95,8 +100,11 @@ class Journal:
         return live, self.tracker.update(find_alerts(live, self.limits), now)
 
     def record(self, live, now: float) -> list[dict]:
-        """อ่านประวัติเมื่อไม้เปลี่ยนหรือครบเวลา · คืนไม้ที่เพิ่งปิด"""
-        ids = {p.id for p in live}
+        """อ่านประวัติเมื่อไม้เปลี่ยน มีโน้ตใหม่ หรือครบเวลา · คืนไม้ที่เพิ่งปิด"""
+        ids, noted = {p.id for p in live}, self.notes.dirty
+        self.notes.flush()
+        if noted:
+            self.refreshed = float("-inf")
         if self.open_ids is not None:
             self.unresolved |= self.open_ids - ids  # ประวัติอาจมาช้ากว่าไม้ที่หายไป จึงอ่านซ้ำจนเจอ
         if ids == self.open_ids and not self.unresolved and now - self.refreshed < self.cfg["run"]["refresh_seconds"]:
@@ -106,7 +114,48 @@ class Journal:
         return closed
 
 
+def describe(side: str, lots, symbol: str, entry) -> str:
+    return f"{side} {float(lots):g} {symbol} ที่ {float(entry):g}"
+
+
+def ask_reasons(journal: Journal, prompter: Prompter, live) -> None:
+    """ถามไม้ที่เปิดอยู่และยังไม่มีเหตุผล แล้วเก็บคำตอบที่กลับมา"""
+    for p in live:
+        if journal.notes.get(journal.account, p.id) is None:
+            prompter.offer(journal.account, p.id, describe(p.side, p.lots, p.symbol, p.entry))
+    try:
+        done = prompter.poll()
+    except (RuntimeError, ValueError) as e:
+        print(f"{datetime.now():%H:%M:%S} !! หน้าต่างจดเหตุผลมีปัญหา ({e}) จดทีหลังได้ด้วย --notes")
+        return
+    if done:
+        account, position_id, answer = done
+        journal.notes.add(account, position_id, answer, account == journal.account and position_id in {p.id for p in live})
+
+
+def fill_notes(journal: Journal) -> None:
+    """--notes: ถามทีละไม้ ใหม่ไปเก่า"""
+    live = journal.positions()
+    journal.refresh(live)
+    missing = [x for x in journal.rows if not x["setup"]][-journal.cfg["summary"]["recent_trades"]:][::-1]
+    print(f"มี {len(missing)} ไม้ที่ยังไม่มีเหตุผล")
+    for x in missing:
+        title = f"{describe(x['side'], x['lots'], x['symbol'], x['entry'])} · เปิด {x['open_utc'][5:16]} UTC"
+        answer = read_answer(launch(title, journal.cfg["notes"]))
+        if answer:
+            journal.notes.add(x["account"], x["position_id"], answer, int(x["position_id"]) in {p.id for p in journal.positions()})
+            journal.notes.flush()
+
+
 def watch(journal: Journal, mt5) -> None:
+    prompter = Prompter(journal.cfg["notes"])
+    try:
+        loop(journal, mt5, prompter)
+    finally:
+        prompter.close()
+
+
+def loop(journal: Journal, mt5, prompter: Prompter) -> None:
     run, problem = journal.cfg["run"], None
     lim = journal.limits
     print(f"เฝ้าไม้ที่เทรดเอง · เพดาน {lim['risk_per_trade_pct']:g}% ต่อไม้, รวม {lim['max_total_risk_pct']:g}% · Ctrl+C เพื่อหยุด")
@@ -120,6 +169,8 @@ def watch(journal: Journal, mt5) -> None:
                 print(f"{datetime.now():%H:%M:%S} !! {m}")
             if messages and journal.cfg["alerts"]["popup"]:
                 popup("\n\n".join(messages))
+            if journal.cfg["notes"]["ask"]:
+                ask_reasons(journal, prompter, live)
             closed = journal.record(live, now)
             if problem:
                 print(f"{datetime.now():%H:%M:%S} กลับมาทำงานปกติ")
@@ -138,6 +189,7 @@ def main() -> int:
     use_utf8_output()
     parser = argparse.ArgumentParser(description="สมุดบันทึกไม้ที่เทรดเอง (อ่าน MT5 อย่างเดียว)")
     parser.add_argument("--watch", action="store_true", help="เฝ้าต่อเนื่องและเตือนเมื่อเสี่ยงเกินเพดาน")
+    parser.add_argument("--notes", action="store_true", help="จดเหตุผลของไม้ที่ยังไม่มี")
     args = parser.parse_args()
     import MetaTrader5 as mt5
 
@@ -147,9 +199,11 @@ def main() -> int:
         if args.watch:
             watch(journal, mt5)
         connect(mt5)
+        if args.notes:
+            fill_notes(journal)
         print(journal.refresh(journal.positions())[0])
         print(f"บันทึกไว้ที่ {journal.dir}")
-    except (ReadError, OSError) as e:
+    except (ReadError, RuntimeError, OSError) as e:
         print(f"!! {e}")
         return 1
     except KeyboardInterrupt:

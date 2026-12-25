@@ -112,3 +112,6 @@ Format: **Problem** -> **Cause** -> **Handling**.
 - Broker swap in `symbol_info` is a snapshot (gold long was -473.9, -205.7 and 0.0 points within four days). A swing backtest that depends on it needs a second, conservative swap case.
 - `symbol_info` read right after `symbol_select` on a new symbol can return `trade_tick_value` 0: read it again before saving.
 - `params_hash` includes `timeframe_hours` from `config/market.toml`, so adding a timeframe changes the hash of every strategy although no rule changed. Compare the parameters before concluding that a strategy differs.
+
+## 2026-12-25 GUI faults that unit tests did not show (manual_journal note window)
+- Problem: every radio button looked selected although nothing was chosen, and the window took the keyboard focus. Cause: Tk's default `tristatevalue` is "", the same as the "nothing chosen" value; new Tk windows activate themselves. Handling: `tristatevalue="?"`, and focus is given back to the previous window. Rule: look at a screenshot of a new window once; widget-state tests passed with both faults.

@@ -19,7 +19,8 @@ lead-trader, data-engineer, technical-analyst, news-macro-analyst, strategy-deve
 | Backtest (ไม่แตะ holdout) | `.venv\Scripts\python.exe -m tools.backtest.run donchian_trend XAUUSDm` |
 | รายงานรายวัน | `.venv\Scripts\python.exe -m tools.report.daily <trades.csv> --date YYYY-MM-DD` |
 | สรุปไม้ที่เทรดเอง (อ่านอย่างเดียว) | `.venv\Scripts\python.exe -m tools.manual_journal` |
-| เฝ้าไม้ที่เทรดเองและเตือนเมื่อเสี่ยงเกินเพดาน | `.venv\Scripts\python.exe -m tools.manual_journal --watch` |
+| เฝ้าไม้ที่เทรดเอง เตือนเมื่อเสี่ยงเกินเพดาน และถามเหตุผลเข้าไม้ | `.venv\Scripts\python.exe -m tools.manual_journal --watch` |
+| จดเหตุผลของไม้ที่ยังไม่มี | `.venv\Scripts\python.exe -m tools.manual_journal --notes` |
 | Bot dry-run หนึ่งรอบ | `.venv\Scripts\python.exe -m tools.execution.bot --once` |
 | เทสต์ทั้งหมด | `.venv\Scripts\python.exe -W error -m unittest discover -s tests -t .` |
 
