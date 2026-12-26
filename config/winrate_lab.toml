@@ -11,7 +11,7 @@ majors = ["EURUSDm", "GBPUSDm", "AUDUSDm", "NZDUSDm", "USDCADm", "USDCHFm", "USD
 others = ["EURJPYm", "GBPJPYm", "EURAUDm"]
 indices = ["US500m", "USTECm", "US30m", "DE30m", "UK100m", "JP225m", "AUS200m", "HK50m"]
 metals = ["XAUUSDm", "XAGUSDm"]
-crypto = ["BTCUSDm"]
+crypto = ["BTCUSDm", "ETHUSDm"]
 
 [test]
 # First day with real spread data for all FX/metals. Indices start later (2019-07).
@@ -137,6 +137,18 @@ max_random_p = 0.008
 swap_scaled_to_price = true
 holdout_min_win_rate = 0.0
 holdout_exclude = ["USTECm"]
+
+# Trial 64: btc_trend unchanged on a second coin. A replication, so one test at 0.05; it must not hang on one trade.
+[trials.eth_trend]
+number = 64
+rule = "btc_trend"
+symbols = ["ETHUSDm"]
+min_trades = 40
+min_win_rate = 0.0
+min_positive_month_share = 0.0
+max_random_p = 0.05
+swap_scaled_to_price = true
+require_positive_without_best = true
 
 [target]
 # User goal 2026-12-26: at least 100 USD per month from 1000 USD. Read only by backtests/winrate_lab/target.py.

@@ -48,9 +48,10 @@ class Case:
     def __init__(self, trial: str, symbol: str, holdout: bool = False):
         cfg, self.bt, self.risk = load_config(), load_backtest_config(), load_risk_config()
         test, base = cfg["test"], REPO_ROOT / cfg["data"]["dir"] / symbol
-        self.symbol, self.module = symbol, load_strategy(trial)
+        rule = cfg["trials"][trial].get("rule", trial)  # trial ที่ใช้กติกาเดิมกับ symbol อื่น
+        self.symbol, self.module = symbol, load_strategy(rule)
         info = json.loads((base / "symbol_info.json").read_text(encoding="utf-8"))
-        self.params = {**load_params(trial), "point": info["point"], "session": cfg["sessions"].get(symbol)}
+        self.params = {**load_params(rule), "point": info["point"], "session": cfg["sessions"].get(symbol)}
         tf = self.params["timeframes"]
         self.cut = pd.Timestamp(test["in_sample_end_utc"], tz="UTC")
         end = pd.Timestamp.max.tz_localize("UTC") if holdout else self.cut
@@ -217,8 +218,11 @@ def pooled(parts: list[dict], cfg: dict) -> tuple[dict, pd.DataFrame]:
         "positive slices": at_least(share(slices), crit["min_profitable_window_share"]), "positive variants": at_least(variant_share, crit["min_sensitivity_positive_share"]),
         "positive symbols": at_least(symbol_share, crit["min_positive_symbol_share"]), "positive months": at_least(month["positive_share"], crit["min_positive_month_share"]),
     }
+    without_best = round(float(trades["net_r"].sum() - trades["net_r"].max()), 2)
+    if cfg["trials"][trial].get("require_positive_without_best"):
+        checks["net R without best trade"] = (without_best, without_best > 0)
     return {
-        "trial": trial, "number": cfg["trials"][trial]["number"], "params_hash": parts[0]["hash"], "period": [str(first), str(last)], "pooled": total,
+        "trial": trial, "number": cfg["trials"][trial]["number"], "params_hash": parts[0]["hash"], "period": [str(first), str(last)], "pooled": total, "net_r_without_best": without_best,
         "gross_r": round(float(trades["gross_r"].sum()), 2), "avg_cost_r": round(float(trades["cost_r"].mean()), 4), "avg_bars_held": round(float(trades["bars_held"].mean()), 1),
         "drawdown_pct": summarize(trades, risk_pct)["max_drawdown_pct"], "per_symbol": per_symbol,
         "per_side": {name: stats(trades.loc[trades["side"] == side, "net_r"]) for name, side in (("buy", 1), ("sell", -1))},

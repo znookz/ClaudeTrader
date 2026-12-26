@@ -156,3 +156,11 @@ What the goal requires in general (normal daily returns, 10% average month, fixe
 - Any edge criterion fails -> **NOT SUPPORTED**: no parameter change, no picking of symbols, sides or hours, holdout stays closed.
 - All hold -> holdout opened once: trades >= 40 (BTC 20), PF >= 1.1, positive net R. The holdout of the index trials excludes USTEC, because trial 57 closed that period for it.
 - Supported and goal reachable -> proposed to the user for demo. Supported but goal not reachable -> reported with the monthly profit that is realistic at the configured risk limit.
+
+## Trial 64 `eth_trend`: does the `btc_trend` rule work on a second coin?
+Registered 2026-12-26 after the round 3 results (below) and before any return of ETHUSD was computed (only bar counts, spread and swap were read). Not a rescue: trial 58 stays NOT SUPPORTED and its holdout stays closed.
+- **Why**: `btc_trend` failed only on months, but 39R of its 50R came from one trade (2020-10 to 2021-03). A second market shows whether the rule or that one trade made the result.
+- **Rule**: `btc_trend` with the same parameters (hash compared) on ETHUSDm, 2018-02 to 2023-12-31. ETH is the only other coin that can be traded on this account.
+- **Criteria**: trades >= 40, PF >= 1.2, random p <= 0.05 (one replication test), costs x2 PF >= 1.0, conservative swap PF >= 1.0, positive slices >= 60%, positive variants >= 60%, net R without the best trade > 0. Months are judged in the goal test only.
+- **How to read it**: ETH and BTC move together and both rose in 2020-21, so a pass is weak support (same bull market). A fail means the BTC result rests on one trade.
+- **Decision**: fails -> crypto trend is closed as an idea on this period. Holds -> a new registered trial may open the 2024-2026 holdout for BTC and ETH once; that is a decision of the user.
