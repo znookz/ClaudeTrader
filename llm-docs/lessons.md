@@ -115,3 +115,17 @@ Format: **Problem** -> **Cause** -> **Handling**.
 
 ## 2026-12-25 GUI faults that unit tests did not show (manual_journal note window)
 - Problem: every radio button looked selected although nothing was chosen, and the window took the keyboard focus. Cause: Tk's default `tristatevalue` is "", the same as the "nothing chosen" value; new Tk windows activate themselves. Handling: `tristatevalue="?"`, and focus is given back to the previous window. Rule: look at a screenshot of a new window once; widget-state tests passed with both faults.
+
+## 2026-12-26 winrate_lab: nine high-win-rate ideas (trials 48-56), none supported
+- Tested on new data (30 symbols, M15/H1 from 2017, `data/research/`; `backtests/winrate_lab/spec.md`): night Bollinger fade on 9 crosses, RSI(2) dip on 8 indices, the same on crosses and gold, weekend gap, index IBS dip, index opening gap, night fade on gold, index dip on 1990-2019 closes. 56 variants tried, none supported.
+- Win rate must be read next to its break-even value: trials 49, 50 and 53 all won 61-66% of their trades with PF 1.15, 0.92 and 1.24, because an average loss was 1.6-1.7 times an average win.
+- Fading night moves on crosses is a real effect before cost (+0.036R per trade, t about 6) and useless after it (cost 0.25R). Statistical significance of the gross result says nothing about tradability; compare it with the cost first.
+- Buying index dips is the closest so far (66% wins, p 0.008 and 0.018 against random entries), carried by the Nasdaq-100. Lead only; see the spec for the conditions of a further test.
+- MT5 now serves M15 back to 2017 with real spreads (rows before 2017-03 are daily bars in the M15 series, spread is 0 before 2017-05-02; GBPJPY spread is 0 until 2021). Cut the start by bars per day and by spread, not by the first timestamp.
+- The bar `spread` is the MINIMUM of the bar (checked against ticks). Around the 17:00 New York rollover the median spread was about 2x the stored one, so night strategies look too cheap unless that window is charged extra or avoided.
+- Swap in points from today is wrong for old index prices (about half as high in 2020): scale it with the price.
+
+## 2026-12-26 Bot trade left open over Christmas
+- Problem: a handbook_bot gold trade (0.01 lot, opened 2026-12-24 05:00 UTC) is still open, although all bot trades should have been closed at 18:00 UTC.
+- Cause: the MT5 connection was lost at 17:14 UTC (`IPC send failed`, all three bots logged it) and the bots did not run afterwards. A time-based exit in the bot process cannot work when the PC or terminal is off; only SL/TP stored at the broker remain.
+- Handling: reported to the user, position not touched. Before shutting the PC down, close the bots' trades first; after a restart, check `positions_get()` for bot magic numbers past their deadline.

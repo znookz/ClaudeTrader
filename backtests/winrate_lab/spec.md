@@ -58,3 +58,23 @@ Registered 2026-12-26 after rounds 1 and 2, before any price of these two series
 - Criteria: trades >= 100, win rate >= 60%, PF >= 1.2, random p <= 0.0055 (0.05 / 9 trials), both indices positive, at least 60% of 5 time slices positive.
 - Decision: all hold -> the effect is **SUPPORTED** on independent data, which justifies a demo forward test of `index_ibs` / `index_dip` at small risk. Any fails -> **NOT SUPPORTED** and none of today's ideas is recommended. No third index or other period is tried afterwards.
 - Also reported, not a criterion: the same test with entry and exit one day later (a reader who cannot trade at the close).
+
+## Results (2026-12-26): all nine trials NOT SUPPORTED
+Each was run once after its registration commit (`c3622f1`, `29d34df`, `89171ee`). The holdout 2024-2026 was not opened for any of them.
+
+| No. | Trades | Win | Break-even win | Mean R (se) | PF | Gross R | Random p | Months positive | Criteria failed |
+|---|---|---|---|---|---|---|---|---|---|
+| 48 `night_revert` | 13,106 | 45.1% | 66.0% | -0.214 (0.006) | 0.43 | +478 | 0.002 | 0% | 8 of 10 |
+| 49 `index_dip` | 213 | 66.2% | 63.1% | +0.023 (0.031) | 1.15 | +17.7 | 0.008 | 55% | 3 (PF, costs x2, months) |
+| 50 `cross_daily_revert` | 1,739 | 61.4% | 63.5% | -0.013 (0.010) | 0.92 | +33.8 | 0.010 | 50% | 7 |
+| 51 `gold_dip` | 41 | 58.5% | 60.5% | -0.014 (0.071) | 0.92 | -0.3 | 0.72 | 23% | 9 |
+| 52 `weekend_gap` | 865 | 47.5% | 61.3% | -0.126 (0.019) | 0.57 | -17.5 | 1.00 | 31% | 9 |
+| 53 `index_ibs` | 426 | 66.0% | 61.1% | +0.029 (0.019) | 1.24 | +26.1 | 0.018 | 60% | 2 (random p, costs x2) |
+| 54 `index_gap_fade` | 2,221 | 46.3% | 57.4% | -0.150 (0.016) | 0.64 | -87.1 | 0.996 | 9% | 9 |
+| 55 `gold_night_revert` | 2,235 | 52.9% | 64.1% | -0.123 (0.014) | 0.63 | +11.1 | 0.42 | 16% | 9 |
+
+Trial 56 `index_dip_history` (percent of price, not R): 391 trades, win 64.2%, PF 1.29, random p 0.0175 (limit 0.0055), NASDAQ100 +0.50% per trade (se 0.14, PF 1.85, 236 trades), NIKKEI225 -0.22% (se 0.21, PF 0.78, 155 trades). Failed: random p, both indices positive.
+
+- The net R of every non-target exit was recomputed by a second implementation (`Case.fixed_exit`) and agreed with the engine to 1e-12.
+- Lead, not evidence: Nasdaq-100 carries both index results (trial 53: +11.8R of +12.4R; trial 56: the only positive index). It was picked out after seeing the results. Testing it alone needs a new trial number, rules fixed first, and data not used here: the closed holdout (once) or bars after 2026-12-26.
+- Feasibility of the index trades today: the minimum lot with a 3 x ATR stop risks 60 USD (US500) to 122 USD (US30), USTEC 117 USD. That is 6-12% of 1,000 USD.

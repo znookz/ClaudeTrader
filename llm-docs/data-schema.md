@@ -23,3 +23,6 @@ MT5 `symbol_info` as JSON plus `fetched_at_utc`. Fields the backtester needs:
 ## Rules
 - All times are UTC. Never mix with broker server time.
 - `data/raw/` is gitignored; parquet files under `data/<SYMBOL>/` are also local data, do not commit large files without asking.
+
+## Research bars: `data/research/<SYMBOL>/<TF>.parquet`
+Same columns, 30 symbols (`config/winrate_lab.toml [data]`), D1/H1/M15, refreshed by `python -m backtests.winrate_lab.fetch`. Kept apart so earlier reports stay comparable. Use from 2017-05-02 (indices 2019-07); `spread` is the minimum of the bar.
