@@ -34,3 +34,17 @@ Values in `config/winrate_lab.toml [criteria]`: trades >= 100 (gold_dip 40), win
 - Any criterion fails -> **NOT SUPPORTED**. Holdout stays closed, no parameter is changed, no symbol is picked out.
 - All hold -> holdout opened once: trades >= 40, win rate >= 55%, PF >= 1.1, positive net R -> **SUPPORTED** = worth a demo test, not "profitable".
 - Follow-up ideas suggested by these results are new trials with new numbers.
+
+## Round 2 (trials 53-55)
+Registered 2026-12-26 after the round 1 in-sample results and before any run of these three. The holdout is still closed for everything.
+
+| No. | Name | Symbols | Why |
+|---|---|---|---|
+| 53 | `index_ibs` | US500, USTEC, US30, DE30, JP225 | `index_dip` beat random entries (p 0.008) with 66% wins but PF 1.15; a related signal that fires more often |
+| 54 | `index_gap_fade` | the same five | no overnight financing |
+| 55 | `gold_night_revert` | gold | `night_revert` was positive before costs; gold is much cheaper relative to its range |
+
+- The five indices were chosen by cost, not by result: in-sample median spread at most 5 bp of price. UK100, AUS200 and HK50 cost 8-12 bp.
+- Eight trials today, so the random-baseline limit is 0.05 / 8 = 0.006.
+- Correction for trial 53: today's swap is a fixed number of points, but index prices were about half as high in 2020. The swap is scaled with the price, otherwise the old years are charged double. The conservative case (10% per year) is unchanged.
+- All other criteria and the decision rule are as above. Round 1 results stay as they are.

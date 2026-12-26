@@ -119,3 +119,44 @@ def weekend_gap(bars: pd.DataFrame, p: dict) -> pd.DataFrame:
         stop_ref=p["stop_atr"] * day_range, eligible=decide, take_profit_distance=gap.abs().where(big),
         entry_reason="gap จากราคาปิดวันศุกร์ = " + gap.round(5).astype(str),
     )
+
+
+def index_ibs(bars: pd.DataFrame, p: dict) -> pd.DataFrame:
+    offset, day = ny_clock(bars["time"])
+    d = daily_bars(bars, day)
+    ibs = (d["close"] - d["low"]) / (d["high"] - d["low"]).replace(0, np.nan)
+    rng = atr(d, p["atr_period"])
+    rng.iloc[:p["atr_period"]] = np.nan
+    trend = d["close"] > d["close"].rolling(p["trend_sma"]).mean()
+    prev = lambda s: previous_day(s.astype(float), day)
+    decide = _decision_rows(offset, day, _bar_minutes(p)) & np.isfinite(prev(rng))
+    value = prev(ibs)
+    allowed = decide & (prev(trend) == 1)
+    return _frame(
+        bars, enter_long=allowed & (value < p["ibs_low"]), enter_short=False, exit_long=decide & (value > p["ibs_high"]), exit_short=False,
+        stop_ref=p["stop_atr"] * prev(rng), eligible=allowed, max_hold_bars=float(p["max_hold_bars"]),
+        entry_reason="ปิดใกล้จุดต่ำสุดของวัน IBS = " + pd.Series(value).round(2).astype(str),
+    )
+
+
+def index_gap_fade(bars: pd.DataFrame, p: dict) -> pd.DataFrame:
+    """p["session"] = {tz, open, close} ของตลาดหุ้นจริง (runner ใส่ให้ตาม symbol)"""
+    close, session = bars["close"], p["session"]
+    local = bars["time"].dt.tz_convert(session["tz"])
+    closes_at = (local.dt.hour * 60 + local.dt.minute + _bar_minutes(p)) % DAY_MINUTES
+    start, end = parse_hhmm(session["open"]), parse_hhmm(session["close"])
+    last_cash = close.where((closes_at > start) & (closes_at <= end)).ffill()
+    _, day = ny_clock(bars["time"])
+    d = daily_bars(bars, day)
+    rng = atr(d, p["atr_period"])
+    rng.iloc[:p["atr_period"]] = np.nan
+    day_range = previous_day(rng, day)
+    decide = (closes_at == start) & (local.dt.day_of_week < 5) & np.isfinite(day_range) & last_cash.notna()
+    gap = close - last_cash
+    fits = decide & (gap.abs() >= p["min_gap_atr"] * day_range) & (gap.abs() <= p["max_gap_atr"] * day_range)
+    outside = (closes_at >= end) | (closes_at < start)
+    return _frame(
+        bars, enter_long=fits & (gap < 0), enter_short=fits & (gap > 0), exit_long=outside, exit_short=outside,
+        stop_ref=p["stop_atr"] * day_range, eligible=decide, take_profit_distance=gap.abs().where(fits),
+        entry_reason="gap เปิดตลาดเทียบราคาปิดตลาดหุ้นวันก่อน = " + gap.round(2).astype(str),
+    )

@@ -1,0 +1,9 @@
+# index_gap_fade (trial 54). Rules: spec.md. Cash session hours per index: config/winrate_lab.toml [sessions].
+min_gap_atr = 0.2
+max_gap_atr = 0.6
+atr_period = 14
+stop_atr = 0.5
+
+[timeframes]
+direction = "H1"
+signal = "M15"

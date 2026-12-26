@@ -33,11 +33,12 @@ def walk(freq: str, weeks: int, seed: int = 1) -> pd.DataFrame:
 
 
 def params(name: str) -> dict:
-    return {**load_params(name), "point": 0.00001}
+    return {**load_params(name), "point": 0.00001, "session": {"tz": "America/New_York", "open": "09:30", "close": "16:00"}}
 
 
 class WinrateStrategies(unittest.TestCase):
-    CASES = {"night_revert": ("M15", 12), "index_dip": ("H1", 80), "cross_daily_revert": ("H1", 40), "gold_dip": ("H1", 80), "weekend_gap": ("M15", 14)}
+    CASES = {"night_revert": ("M15", 12), "index_dip": ("H1", 80), "cross_daily_revert": ("H1", 40), "gold_dip": ("H1", 80), "weekend_gap": ("M15", 14),
+             "index_ibs": ("H1", 80), "index_gap_fade": ("M15", 14), "gold_night_revert": ("M15", 12)}
 
     def signals(self, name):
         freq, weeks = self.CASES[name]
@@ -69,7 +70,7 @@ class WinrateStrategies(unittest.TestCase):
             fill = bars["time"].shift(-1)[sig["enter_long"] | sig["enter_short"]].dropna()
             offset, _ = ny_clock(fill)
             self.assertGreaterEqual(offset.min(), 120, name)
-            if name == "night_revert":
+            if name.endswith("night_revert"):
                 self.assertLessEqual(offset.max(), 480)
 
     def test_dip_uses_last_closed_day(self):
@@ -89,6 +90,18 @@ class WinrateStrategies(unittest.TestCase):
             friday = bars["close"][np.flatnonzero(before)[-1] - 1]
             side = 1 if sig["enter_long"][row] else -1
             self.assertAlmostEqual(bars["close"][row] + side * sig["take_profit_distance"][row], friday, places=9)
+
+    def test_index_gap_uses_last_cash_close_and_fills_at_the_open(self):
+        bars, p, sig = self.signals("index_gap_fade")
+        ny = bars["time"].dt.tz_convert("America/New_York")
+        minute = ny.dt.hour * 60 + ny.dt.minute
+        rows = np.flatnonzero(sig["enter_long"] | sig["enter_short"])
+        self.assertGreater(len(rows), 3)
+        for row in rows:
+            self.assertEqual(minute[row + 1], 9 * 60 + 30)
+            cash = bars["close"][:row + 1][minute[:row + 1] == 15 * 60 + 45].iloc[-1]
+            side = 1 if sig["enter_long"][row] else -1
+            self.assertAlmostEqual(bars["close"][row] + side * sig["take_profit_distance"][row], cash, places=9)
 
 
 if __name__ == "__main__":

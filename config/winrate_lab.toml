@@ -64,3 +64,25 @@ min_trades = 40
 number = 52
 groups = ["crosses", "majors", "metals"]
 extra_symbols = ["EURJPYm", "EURAUDm"]
+
+# Round 2 (registered after round 1 results, before any run of these three)
+[trials.index_ibs]
+number = 53
+symbols = ["US500m", "USTECm", "US30m", "DE30m", "JP225m"]
+max_random_p = 0.006
+swap_scaled_to_price = true
+[trials.index_gap_fade]
+number = 54
+symbols = ["US500m", "USTECm", "US30m", "DE30m", "JP225m"]
+max_random_p = 0.006
+[trials.gold_night_revert]
+number = 55
+symbols = ["XAUUSDm"]
+max_random_p = 0.006
+
+[sessions]
+US500m = { tz = "America/New_York", open = "09:30", close = "16:00" }
+USTECm = { tz = "America/New_York", open = "09:30", close = "16:00" }
+US30m = { tz = "America/New_York", open = "09:30", close = "16:00" }
+DE30m = { tz = "Europe/Berlin", open = "09:00", close = "17:30" }
+JP225m = { tz = "Asia/Tokyo", open = "09:00", close = "15:00" }

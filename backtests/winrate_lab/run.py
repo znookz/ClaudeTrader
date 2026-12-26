@@ -28,7 +28,8 @@ OUT = REPO_ROOT / "backtests" / "winrate_lab"
 WORKERS = 12
 DAYS_PER_YEAR = 365
 WIDE_SPREAD_FROM, WIDE_SPREAD_TO = 1440 - 15, 120  # 16:45-19:00 นิวยอร์ก นับจาก rollover
-CONTROL = {"gold_dip": ["XAGUSDm"]}
+CONTROL = {"gold_dip": ["XAGUSDm"], "gold_night_revert": ["XAGUSDm"]}
+INJECTED = ("point", "session")  # ค่าที่ runner ใส่ตาม symbol ไม่ใช่พารามิเตอร์ของกลยุทธ์
 
 
 def trial_symbols(cfg: dict, trial: str) -> list[str]:
@@ -48,7 +49,7 @@ class Case:
         test, base = cfg["test"], REPO_ROOT / cfg["data"]["dir"] / symbol
         self.symbol, self.module = symbol, load_strategy(trial)
         info = json.loads((base / "symbol_info.json").read_text(encoding="utf-8"))
-        self.params = {**load_params(trial), "point": info["point"]}
+        self.params = {**load_params(trial), "point": info["point"], "session": cfg["sessions"].get(symbol)}
         tf = self.params["timeframes"]
         self.cut = pd.Timestamp(test["in_sample_end_utc"], tz="UTC")
         end = pd.Timestamp.max.tz_localize("UTC") if holdout else self.cut
@@ -69,6 +70,9 @@ class Case:
             raise SystemExit("ไม่มีปฏิทินข่าว")
         self.blocked = blackout_mask(self.bars["time"], windows)
         self.costs = build_costs(symbol, info, self.bt)
+        if cfg["trials"][trial].get("swap_scaled_to_price"):  # swap วันนี้เป็นจุดคงที่ แต่ราคาในอดีตต่ำกว่า จึงคิดเป็นสัดส่วนของราคา
+            scale = float(self.bars["close"].median()) / info["bid"]
+            self.costs = replace(self.costs, swap_long_points=self.costs.swap_long_points * scale, swap_short_points=self.costs.swap_short_points * scale)
         annual = cfg["conservative_swap_annual_pct"][group_of(cfg, symbol)] / 100 * float(self.bars["close"].median())
         self.conservative = replace(self.costs, swap_long_points=-annual / DAYS_PER_YEAR / info["point"], swap_short_points=-annual / DAYS_PER_YEAR / info["point"])
         self.min_stop = self.risk["limits"]["min_stop_spread_multiple"] * self.median_spread * info["point"]
@@ -142,11 +146,11 @@ def in_sample(job: tuple[str, str]) -> dict:
     trades = case.run(signals=signals)
     variants = {}
     for key, value in p.items():
-        if key != "point" and key not in p.get("sensitivity_exclude", []) and isinstance(value, (int, float)) and not isinstance(value, bool):
+        if key not in INJECTED and key not in p.get("sensitivity_exclude", []) and isinstance(value, (int, float)) and not isinstance(value, bool):
             for new in vary(value, case.bt["sensitivity"]["variation_pct"]):
                 variants[f"{key}={new:g}"] = case.run(signals=case.signals({**p, key: new}))["net_r"].tolist()
     return {
-        "trial": trial, "symbol": symbol, "hash": params_hash({k: v for k, v in p.items() if k != "point"}),
+        "trial": trial, "symbol": symbol, "hash": params_hash({k: v for k, v in p.items() if k not in INJECTED}),
         "first": case.bars["time"].iloc[0], "last": case.bars["time"].iloc[-1], "skipped_tight": trades.attrs["skipped_too_tight"],
         "trades": trades.assign(symbol=symbol, min_lot_risk_usd=trades["stop_distance"] * case.usd_per_price),
         "stress": case.run(case.costs.stressed(case.bt["costs"]["stress_multiplier"]), signals)["net_r"].tolist(),
@@ -177,7 +181,7 @@ def monthly(trades: pd.DataFrame, risk_pct: float, first, last) -> dict:
 def pooled(parts: list[dict], cfg: dict) -> tuple[dict, pd.DataFrame]:
     trial = parts[0]["trial"]
     bt = load_backtest_config()
-    crit = {**bt["criteria"], **cfg["criteria"], **{k: v for k, v in cfg["trials"][trial].items() if k == "min_trades"}}
+    crit = {**bt["criteria"], **cfg["criteria"], **{k: v for k, v in cfg["trials"][trial].items() if k in ("min_trades", "max_random_p")}}
     trades = pd.concat([p["trades"] for p in parts if len(p["trades"])]).sort_values(["exit_time", "symbol"]).reset_index(drop=True)
     pool = lambda key: stats(np.concatenate([p[key] for p in parts]))
     total, stress, conservative = stats(trades["net_r"]), pool("stress"), pool("conservative")
@@ -248,14 +252,16 @@ def main() -> None:
     use_utf8_output()
     parser = argparse.ArgumentParser()
     parser.add_argument("--holdout", metavar="TRIAL")
+    parser.add_argument("--trials", nargs="+", metavar="TRIAL", help="รันเฉพาะ trial ที่ระบุ")
     args, cfg = parser.parse_args(), load_config()
+    chosen = args.trials or list(cfg["trials"])
     if args.holdout:
         print(json.dumps(open_holdout(args.holdout, cfg), indent=1, ensure_ascii=False))
         return
-    jobs = [(t, s) for t in cfg["trials"] for s in trial_symbols(cfg, t) + CONTROL.get(t, [])]
+    jobs = [(t, s) for t in chosen for s in trial_symbols(cfg, t) + CONTROL.get(t, [])]
     with ProcessPoolExecutor(WORKERS) as pool:
         parts = list(pool.map(in_sample, jobs))
-    for trial in cfg["trials"]:
+    for trial in chosen:
         mine = [p for p in parts if p["trial"] == trial]
         report, trades = pooled([p for p in mine if p["symbol"] not in CONTROL.get(trial, [])], cfg)
         report["controls"] = {p["symbol"]: stats(p["trades"]["net_r"]) for p in mine if p["symbol"] in CONTROL.get(trial, [])}
