@@ -78,3 +78,29 @@ Trial 56 `index_dip_history` (percent of price, not R): 391 trades, win 64.2%, P
 - The net R of every non-target exit was recomputed by a second implementation (`Case.fixed_exit`) and agreed with the engine to 1e-12.
 - Lead, not evidence: Nasdaq-100 carries both index results (trial 53: +11.8R of +12.4R; trial 56: the only positive index). It was picked out after seeing the results. Testing it alone needs a new trial number, rules fixed first, and data not used here: the closed holdout (once) or bars after 2026-12-26.
 - Feasibility of the index trades today: the minimum lot with a 3 x ATR stop risks 60 USD (US500) to 122 USD (US30), USTEC 117 USD. That is 6-12% of 1,000 USD.
+
+## Trial 57 `nasdaq_ibs`: buying Nasdaq-100 dips on the closed holdout
+Registered 2026-12-26 at the user's request, before any return after 2023-12-31 was computed for an index. The only things seen from that period are spreads per year, today's price and today's ATR.
+
+- **Why a new trial**: Nasdaq-100 was picked out after seeing trials 53 and 56, so those results do not count as evidence for it. Only the unseen period decides.
+- **Rule**: `index_ibs` unchanged (hash checked by the code), USTEC only. Last closed day above its 200-day average and IBS < 0.2 -> buy at 19:00 New York; exit after a day with IBS > 0.8 or 230 H1 bars; stop 3 x ATR(14).
+- **Why this rule and not `index_dip`**: the holdout needs at least 40 trades. `index_dip` made 29 USTEC trades in the 4.5 in-sample years, so about 20 are expected here; `index_ibs` made 99, so about 70. Only this one rule is run on the holdout. `index_dip` is not run, not even for information.
+- **Data**: entries from 2024-01-01 to the last stored bar (2026-12-24). Earlier bars are used only to warm up the averages; the test starts without an open position. A position still open at the end is closed at the last price.
+- **Costs**: as before; today's swap scaled to the median price of the test period. Random baseline: 2,000 runs, long entries on days above the 200-day average, same count and holding times. The rise of the index in these years therefore does not count as skill.
+
+| Criterion (all must hold) | Limit |
+|---|---|
+| Trades | >= 40 |
+| Win rate | >= 60% |
+| Profit factor | >= 1.2 |
+| Random p (one test on unseen data) | <= 0.05 |
+| Costs x2, profit factor | >= 1.0 |
+| Swap 10% per year, profit factor | >= 1.0 |
+| Net R without the best trade | > 0 |
+| Positive calendar years | >= 2 of 3 |
+
+Months, drawdown and USD are reported but are not criteria: one index gives about two trades per month.
+
+**Decision (fixed)**: all hold -> **SUPPORTED** = worth a demo test, which is a separate decision of the user. Any fails -> **NOT SUPPORTED** and buying index dips is closed as an idea on historical data: no other rule, index, period or parameter is tried on this holdout.
+
+**Limit**: with about 70 trades and a spread of about 0.31R per trade (USTEC in-sample) the standard error is about 0.037R. Only an edge of roughly +0.06R per trade over random entries would be detected; a fail does not prove the edge is zero.

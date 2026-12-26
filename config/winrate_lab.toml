@@ -97,3 +97,17 @@ financing_annual_pct = 9.4
 max_hold_days = 10
 random_runs = 2000
 max_random_p = 0.0055
+
+[nasdaq_holdout]
+# Trial 57: index_ibs unchanged on USTEC, 2024-01-01 to 2026-12-24, opened once. Read only by backtests/winrate_lab/nasdaq_holdout.py.
+number = 57
+rule = "index_ibs"
+symbol = "USTECm"
+random_runs = 2000
+min_trades = 40
+min_win_rate = 0.60
+min_profit_factor = 1.2
+max_random_p = 0.05
+stress_min_profit_factor = 1.0
+conservative_min_profit_factor = 1.0
+min_positive_years = 2
