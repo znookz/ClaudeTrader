@@ -1,0 +1,332 @@
+{
+ "trial": "index_noise_breakout",
+ "number": 60,
+ "params_hash": "1e219b126bca",
+ "period": [
+  "2019-07-16 07:45:00+00:00",
+  "2023-12-29 20:45:00+00:00"
+ ],
+ "pooled": {
+  "trades": 2529,
+  "win": 0.341,
+  "break_even_win": 0.382,
+  "net_r": -47.58,
+  "mean_r": -0.0188,
+  "se": 0.0057,
+  "pf": 0.836,
+  "avg_win": 0.282,
+  "avg_loss": 0.174
+ },
+ "gross_r": 59.02,
+ "avg_cost_r": 0.0422,
+ "avg_bars_held": 8.0,
+ "drawdown_pct": 22.77,
+ "per_symbol": {
+  "US500m": {
+   "trades": 825,
+   "win": 0.336,
+   "break_even_win": 0.378,
+   "net_r": -16.49,
+   "mean_r": -0.02,
+   "se": 0.0103,
+   "pf": 0.831,
+   "avg_win": 0.292,
+   "avg_loss": 0.178
+  },
+  "USTECm": {
+   "trades": 830,
+   "win": 0.366,
+   "break_even_win": 0.378,
+   "net_r": -4.39,
+   "mean_r": -0.0053,
+   "se": 0.0098,
+   "pf": 0.95,
+   "avg_win": 0.277,
+   "avg_loss": 0.168
+  },
+  "US30m": {
+   "trades": 874,
+   "win": 0.323,
+   "break_even_win": 0.39,
+   "net_r": -26.7,
+   "mean_r": -0.0305,
+   "se": 0.0097,
+   "pf": 0.745,
+   "avg_win": 0.277,
+   "avg_loss": 0.177
+  }
+ },
+ "per_side": {
+  "buy": {
+   "trades": 1328,
+   "win": 0.363,
+   "break_even_win": 0.393,
+   "net_r": -15.92,
+   "mean_r": -0.012,
+   "se": 0.0069,
+   "pf": 0.88,
+   "avg_win": 0.243,
+   "avg_loss": 0.157
+  },
+  "sell": {
+   "trades": 1201,
+   "win": 0.317,
+   "break_even_win": 0.368,
+   "net_r": -31.65,
+   "mean_r": -0.0264,
+   "se": 0.0094,
+   "pf": 0.799,
+   "avg_win": 0.33,
+   "avg_loss": 0.192
+  }
+ },
+ "exits": {
+  "signal": 2527,
+  "stop": 2
+ },
+ "stress": {
+  "trades": 2529,
+  "win": 0.259,
+  "break_even_win": 0.46,
+  "net_r": -260.99,
+  "mean_r": -0.1032,
+  "se": 0.0058,
+  "pf": 0.411,
+  "avg_win": 0.278,
+  "avg_loss": 0.236
+ },
+ "conservative_swap": {
+  "trades": 2529,
+  "win": 0.341,
+  "break_even_win": 0.383,
+  "net_r": -47.83,
+  "mean_r": -0.0189,
+  "se": 0.0057,
+  "pf": 0.836,
+  "avg_win": 0.282,
+  "avg_loss": 0.175
+ },
+ "slices_net_r": [
+  -17.2,
+  -6.92,
+  -23.86,
+  2.65,
+  -2.26
+ ],
+ "variants": {
+  "noise_days=10": {
+   "trades": 2605,
+   "win": 0.332,
+   "break_even_win": 0.38,
+   "net_r": -56.57,
+   "mean_r": -0.0217,
+   "se": 0.0057,
+   "pf": 0.812,
+   "avg_win": 0.283,
+   "avg_loss": 0.173
+  },
+  "noise_days=18": {
+   "trades": 2469,
+   "win": 0.336,
+   "break_even_win": 0.383,
+   "net_r": -53.86,
+   "mean_r": -0.0218,
+   "se": 0.0059,
+   "pf": 0.815,
+   "avg_win": 0.287,
+   "avg_loss": 0.178
+  },
+  "band_mult=0.75": {
+   "trades": 3103,
+   "win": 0.335,
+   "break_even_win": 0.384,
+   "net_r": -72.27,
+   "mean_r": -0.0233,
+   "se": 0.0053,
+   "pf": 0.807,
+   "avg_win": 0.291,
+   "avg_loss": 0.182
+  },
+  "band_mult=1.25": {
+   "trades": 2022,
+   "win": 0.332,
+   "break_even_win": 0.372,
+   "net_r": -36.53,
+   "mean_r": -0.0181,
+   "se": 0.0064,
+   "pf": 0.84,
+   "avg_win": 0.284,
+   "avg_loss": 0.169
+  },
+  "atr_period=10": {
+   "trades": 2532,
+   "win": 0.342,
+   "break_even_win": 0.38,
+   "net_r": -44.55,
+   "mean_r": -0.0176,
+   "se": 0.0058,
+   "pf": 0.847,
+   "avg_win": 0.284,
+   "avg_loss": 0.174
+  },
+  "atr_period=18": {
+   "trades": 2517,
+   "win": 0.342,
+   "break_even_win": 0.383,
+   "net_r": -46.89,
+   "mean_r": -0.0186,
+   "se": 0.0057,
+   "pf": 0.837,
+   "avg_win": 0.28,
+   "avg_loss": 0.174
+  },
+  "stop_atr=0.75": {
+   "trades": 2529,
+   "win": 0.341,
+   "break_even_win": 0.382,
+   "net_r": -63.24,
+   "mean_r": -0.025,
+   "se": 0.0077,
+   "pf": 0.837,
+   "avg_win": 0.376,
+   "avg_loss": 0.233
+  },
+  "stop_atr=1.25": {
+   "trades": 2529,
+   "win": 0.341,
+   "break_even_win": 0.382,
+   "net_r": -37.22,
+   "mean_r": -0.0147,
+   "se": 0.0046,
+   "pf": 0.839,
+   "avg_win": 0.225,
+   "avg_loss": 0.139
+  }
+ },
+ "random": {
+  "mean_r": -0.0434,
+  "p05": -0.0524,
+  "p95": -0.0344,
+  "p_value": 0.002
+ },
+ "months": {
+  "months": 53,
+  "positive_share": 0.434,
+  "mean_r": -0.9,
+  "worst_r": -12.6,
+  "best_r": 4.32,
+  "mean_pct": -0.45,
+  "worst_pct": -6.3,
+  "by_month": {
+   "2019-08": 0.09,
+   "2019-09": -2.98,
+   "2019-10": -1.06,
+   "2019-11": -4.45,
+   "2019-12": -3.28,
+   "2020-01": 3.65,
+   "2020-02": 0.1,
+   "2020-03": -4.41,
+   "2020-04": -1.14,
+   "2020-05": -2.67,
+   "2020-06": 0.33,
+   "2020-07": -1.73,
+   "2020-08": -2.58,
+   "2020-09": 0.71,
+   "2020-10": 0.88,
+   "2020-11": -2.37,
+   "2020-12": -3.13,
+   "2021-01": 2.13,
+   "2021-02": -1.33,
+   "2021-03": -0.92,
+   "2021-04": 1.4,
+   "2021-05": 0.86,
+   "2021-06": -0.81,
+   "2021-07": 2.4,
+   "2021-08": -4.0,
+   "2021-09": -1.17,
+   "2021-10": -1.25,
+   "2021-11": -8.18,
+   "2021-12": -0.79,
+   "2022-01": -12.6,
+   "2022-02": 1.22,
+   "2022-03": -1.26,
+   "2022-04": 2.41,
+   "2022-05": 2.55,
+   "2022-06": -2.81,
+   "2022-07": -2.3,
+   "2022-08": 4.32,
+   "2022-09": -1.35,
+   "2022-10": 2.31,
+   "2022-11": -0.58,
+   "2022-12": -1.19,
+   "2023-01": 2.37,
+   "2023-02": -4.0,
+   "2023-03": 3.67,
+   "2023-04": 1.56,
+   "2023-05": 0.39,
+   "2023-06": 1.17,
+   "2023-07": 0.51,
+   "2023-08": 0.54,
+   "2023-09": -3.33,
+   "2023-10": -3.59,
+   "2023-11": 0.65,
+   "2023-12": -2.53
+  }
+ },
+ "min_lot_risk_usd_median": 13.4,
+ "skipped_tight_stop": 0,
+ "engine_difference_r": 2.7568225480223418e-14,
+ "checks": {
+  "trades": {
+   "value": 2529,
+   "pass": true
+  },
+  "win rate": {
+   "value": 0.341,
+   "pass": true
+  },
+  "profit factor": {
+   "value": 0.836,
+   "pass": false
+  },
+  "random p": {
+   "value": 0.002,
+   "pass": true
+  },
+  "costs x2 PF": {
+   "value": 0.411,
+   "pass": false
+  },
+  "conservative swap PF": {
+   "value": 0.836,
+   "pass": false
+  },
+  "positive slices": {
+   "value": 0.2,
+   "pass": false
+  },
+  "positive variants": {
+   "value": 0.0,
+   "pass": false
+  },
+  "positive symbols": {
+   "value": 0.0,
+   "pass": false
+  },
+  "positive months": {
+   "value": 0.434,
+   "pass": false
+  }
+ },
+ "in_sample_passed": false,
+ "controls": {},
+ "target": {
+  "months": 53,
+  "mean_month_r": -0.898,
+  "positive_months": 0.434,
+  "usd_per_month_at_risk_limit": -8.98,
+  "min_lot_risk_usd": 13.4,
+  "reachable": false,
+  "why": "ขาดทุนโดยเฉลี่ย เพิ่มขนาดไม้ยิ่งขาดทุนมากขึ้น"
+ }
+}

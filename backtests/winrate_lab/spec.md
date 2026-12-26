@@ -164,3 +164,33 @@ Registered 2026-12-26 after the round 3 results (below) and before any return of
 - **Criteria**: trades >= 40, PF >= 1.2, random p <= 0.05 (one replication test), costs x2 PF >= 1.0, conservative swap PF >= 1.0, positive slices >= 60%, positive variants >= 60%, net R without the best trade > 0. Months are judged in the goal test only.
 - **How to read it**: ETH and BTC move together and both rose in 2020-21, so a pass is weak support (same bull market). A fail means the BTC result rests on one trade.
 - **Decision**: fails -> crypto trend is closed as an idea on this period. Holds -> a new registered trial may open the 2024-2026 holdout for BTC and ETH once; that is a decision of the user.
+
+## Results of round 3 and trial 64 (2026-12-26): all seven NOT SUPPORTED
+Each was run once after its registration commit (`32655df`, `0ddaab2`). The holdout 2024-2026 was not opened for any of them.
+
+| No. | Trades | Win | Break-even win | Mean R (se) | PF | Gross R | Net R | Random p | Months positive | Criteria failed |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 58 `btc_trend` | 54 | 40.7% | 16.1% | +0.922 (0.755) | 3.57 | +54 | +49.8 | 0.008 | 27% | positive months |
+| 59 `trend_multi` | 265 | 30.2% | 54.3% | -0.266 (0.102) | 0.36 | -4 | -70.5 | 0.782 | 14% | profit factor, random p, costs x2 PF, conservative swap PF, positive slices, positive variants, positive symbols, positive months |
+| 60 `index_noise_breakout` | 2,529 | 34.1% | 38.2% | -0.019 (0.006) | 0.84 | +59 | -47.6 | 0.002 | 43% | profit factor, costs x2 PF, conservative swap PF, positive slices, positive variants, positive symbols, positive months |
+| 61 `london_break` | 9,362 | 39.8% | 45.4% | -0.101 (0.011) | 0.80 | +104 | -945.7 | 0.681 | 26% | profit factor, random p, costs x2 PF, conservative swap PF, positive slices, positive variants, positive symbols, positive months |
+| 62 `gold_night` | 1,705 | 46.1% | 50.6% | -0.019 (0.007) | 0.83 | +10 | -32.4 | 0.369 | 35% | profit factor, random p, costs x2 PF, conservative swap PF, positive slices, positive variants, positive symbols, positive months |
+| 63 `turn_of_month` | 262 | 51.9% | 48.5% | +0.024 (0.028) | 1.14 | +16 | +6.2 | 0.168 | 53% | profit factor, random p, costs x2 PF |
+| 64 `eth_trend` | 55 | 38.2% | 23.4% | +0.430 (0.398) | 2.02 | +29 | +23.7 | 0.016 | 27% | positive slices |
+
+### Goal test: 100 USD per month from 1,000 USD
+| No. | Average month at 1% risk per trade | Risk per trade needed for the goal | Account halved within 12 months at that risk | Goal reachable |
+|---|---|---|---|---|
+| 58 `btc_trend` | +7 USD | 14% | 11% | no |
+| 59 `trend_multi` | -10 USD | none: loses on average | - | no |
+| 60 `index_noise_breakout` | -9 USD | none: loses on average | - | no |
+| 61 `london_break` | -118 USD | none: loses on average | - | no |
+| 62 `gold_night` | -4 USD | none: loses on average | - | no |
+| 63 `turn_of_month` | +1 USD | 85% | 74% | no |
+| 64 `eth_trend` | +3 USD | 30% | 45% | no |
+
+- `btc_trend` failed one criterion (months, 27% positive), but one trade (2020-10-10 to 2021-03-25, +39.3R) is 79% of its profit. Without it +10.5R (PF 1.54), without the best three -2.0R. Its p-value (0.008) sits exactly on the limit.
+- `eth_trend` won in the same bull market (+20.0R of +23.7R in one trade over the same months) and was negative in 2019, 2022 and 2023. As registered, crypto trend is closed as an idea on this period.
+- `index_noise_breakout` is a real effect before cost (+59R gross, random p 0.002) that is smaller than its cost (0.023R against 0.042R per trade).
+- `trend_multi`: EURJPY alone lost 40.8R because today's swap (-458.5 points per day) is an outlier applied to years of holding. The verdict does not depend on it: the gross result is already -4.1R and the 3% swap case has PF 0.24.
+- Check of the second P/L implementation: equal to 1e-13 except two of 9,362 `london_break` trades (0.97R together), where the low equals the stop to the last digit and rounding decides whether it is touched. The engine counts the stop, the worse case.

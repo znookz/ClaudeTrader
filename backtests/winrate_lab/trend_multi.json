@@ -1,0 +1,602 @@
+{
+ "trial": "trend_multi",
+ "number": 59,
+ "params_hash": "5eb9b8c9f084",
+ "period": [
+  "2017-05-02 00:00:00+00:00",
+  "2023-12-29 21:00:00+00:00"
+ ],
+ "pooled": {
+  "trades": 265,
+  "win": 0.302,
+  "break_even_win": 0.543,
+  "net_r": -70.52,
+  "mean_r": -0.2661,
+  "se": 0.1016,
+  "pf": 0.364,
+  "avg_win": 0.505,
+  "avg_loss": 0.599
+ },
+ "gross_r": -4.13,
+ "avg_cost_r": 0.2505,
+ "avg_bars_held": 3194.7,
+ "drawdown_pct": 32.63,
+ "per_symbol": {
+  "AUDCADm": {
+   "trades": 9,
+   "win": 0.333,
+   "break_even_win": 0.745,
+   "net_r": -2.05,
+   "mean_r": -0.2281,
+   "se": 0.1458,
+   "pf": 0.171,
+   "avg_win": 0.141,
+   "avg_loss": 0.413
+  },
+  "AUDNZDm": {
+   "trades": 17,
+   "win": 0.412,
+   "break_even_win": 0.631,
+   "net_r": -1.92,
+   "mean_r": -0.1131,
+   "se": 0.0756,
+   "pf": 0.409,
+   "avg_win": 0.19,
+   "avg_loss": 0.325
+  },
+  "NZDCADm": {
+   "trades": 17,
+   "win": 0.176,
+   "break_even_win": 0.785,
+   "net_r": -5.12,
+   "mean_r": -0.3014,
+   "se": 0.0922,
+   "pf": 0.059,
+   "avg_win": 0.106,
+   "avg_loss": 0.389
+  },
+  "EURGBPm": {
+   "trades": 17,
+   "win": 0.235,
+   "break_even_win": 0.674,
+   "net_r": -3.75,
+   "mean_r": -0.2208,
+   "se": 0.0725,
+   "pf": 0.149,
+   "avg_win": 0.164,
+   "avg_loss": 0.339
+  },
+  "EURCHFm": {
+   "trades": 7,
+   "win": 0.571,
+   "break_even_win": 0.449,
+   "net_r": 1.24,
+   "mean_r": 0.1766,
+   "se": 0.3632,
+   "pf": 1.639,
+   "avg_win": 0.793,
+   "avg_loss": 0.645
+  },
+  "GBPCADm": {
+   "trades": 19,
+   "win": 0.368,
+   "break_even_win": 0.608,
+   "net_r": -1.74,
+   "mean_r": -0.0914,
+   "se": 0.0574,
+   "pf": 0.376,
+   "avg_win": 0.15,
+   "avg_loss": 0.232
+  },
+  "GBPCHFm": {
+   "trades": 13,
+   "win": 0.308,
+   "break_even_win": 0.446,
+   "net_r": -1.9,
+   "mean_r": -0.1458,
+   "se": 0.177,
+   "pf": 0.552,
+   "avg_win": 0.583,
+   "avg_loss": 0.47
+  },
+  "AUDCHFm": {
+   "trades": 4,
+   "win": 0.5,
+   "break_even_win": 0.224,
+   "net_r": 1.53,
+   "mean_r": 0.3817,
+   "se": 0.4159,
+   "pf": 3.457,
+   "avg_win": 1.074,
+   "avg_loss": 0.311
+  },
+  "EURCADm": {
+   "trades": 9,
+   "win": 0.333,
+   "break_even_win": 0.781,
+   "net_r": -2.75,
+   "mean_r": -0.306,
+   "se": 0.1731,
+   "pf": 0.14,
+   "avg_win": 0.15,
+   "avg_loss": 0.534
+  },
+  "EURUSDm": {
+   "trades": 5,
+   "win": 0.4,
+   "break_even_win": 0.32,
+   "net_r": 0.36,
+   "mean_r": 0.0728,
+   "se": 0.2876,
+   "pf": 1.417,
+   "avg_win": 0.618,
+   "avg_loss": 0.291
+  },
+  "GBPUSDm": {
+   "trades": 7,
+   "win": 0.429,
+   "break_even_win": 0.471,
+   "net_r": -0.23,
+   "mean_r": -0.0328,
+   "se": 0.2113,
+   "pf": 0.844,
+   "avg_win": 0.414,
+   "avg_loss": 0.368
+  },
+  "AUDUSDm": {
+   "trades": 8,
+   "win": 0.5,
+   "break_even_win": 0.521,
+   "net_r": -0.14,
+   "mean_r": -0.0176,
+   "se": 0.1934,
+   "pf": 0.919,
+   "avg_win": 0.398,
+   "avg_loss": 0.434
+  },
+  "NZDUSDm": {
+   "trades": 10,
+   "win": 0.5,
+   "break_even_win": 0.561,
+   "net_r": -0.49,
+   "mean_r": -0.0489,
+   "se": 0.1711,
+   "pf": 0.782,
+   "avg_win": 0.35,
+   "avg_loss": 0.447
+  },
+  "USDCADm": {
+   "trades": 12,
+   "win": 0.167,
+   "break_even_win": 0.457,
+   "net_r": -3.26,
+   "mean_r": -0.272,
+   "se": 0.1334,
+   "pf": 0.238,
+   "avg_win": 0.509,
+   "avg_loss": 0.428
+  },
+  "USDCHFm": {
+   "trades": 12,
+   "win": 0.25,
+   "break_even_win": 0.616,
+   "net_r": -2.15,
+   "mean_r": -0.1788,
+   "se": 0.0785,
+   "pf": 0.208,
+   "avg_win": 0.188,
+   "avg_loss": 0.301
+  },
+  "USDJPYm": {
+   "trades": 9,
+   "win": 0.222,
+   "break_even_win": 0.121,
+   "net_r": 3.26,
+   "mean_r": 0.3626,
+   "se": 0.7323,
+   "pf": 2.085,
+   "avg_win": 3.136,
+   "avg_loss": 0.43
+  },
+  "XAUUSDm": {
+   "trades": 13,
+   "win": 0.231,
+   "break_even_win": 0.213,
+   "net_r": 0.46,
+   "mean_r": 0.035,
+   "se": 0.3487,
+   "pf": 1.109,
+   "avg_win": 1.54,
+   "avg_loss": 0.416
+  },
+  "XAGUSDm": {
+   "trades": 11,
+   "win": 0.364,
+   "break_even_win": 0.395,
+   "net_r": -0.37,
+   "mean_r": -0.0336,
+   "se": 0.2326,
+   "pf": 0.875,
+   "avg_win": 0.647,
+   "avg_loss": 0.423
+  },
+  "US500m": {
+   "trades": 3,
+   "win": 0.667,
+   "break_even_win": 0.034,
+   "net_r": 1.26,
+   "mean_r": 0.4217,
+   "se": 0.2324,
+   "pf": 57.672,
+   "avg_win": 0.644,
+   "avg_loss": 0.022
+  },
+  "USTECm": {
+   "trades": 3,
+   "win": 0.667,
+   "break_even_win": 0.069,
+   "net_r": 1.34,
+   "mean_r": 0.4471,
+   "se": 0.4528,
+   "pf": 26.987,
+   "avg_win": 0.696,
+   "avg_loss": 0.052
+  },
+  "US30m": {
+   "trades": 7,
+   "win": 0.429,
+   "break_even_win": 0.47,
+   "net_r": -0.12,
+   "mean_r": -0.0173,
+   "se": 0.1184,
+   "pf": 0.846,
+   "avg_win": 0.222,
+   "avg_loss": 0.197
+  },
+  "DE30m": {
+   "trades": 5,
+   "win": 0.2,
+   "break_even_win": 0.541,
+   "net_r": -1.02,
+   "mean_r": -0.205,
+   "se": 0.1372,
+   "pf": 0.212,
+   "avg_win": 0.276,
+   "avg_loss": 0.325
+  },
+  "UK100m": {
+   "trades": 7,
+   "win": 0.0,
+   "break_even_win": 1.0,
+   "net_r": -2.9,
+   "mean_r": -0.4143,
+   "se": 0.0817,
+   "pf": 0.0,
+   "avg_win": 0.0,
+   "avg_loss": 0.414
+  },
+  "JP225m": {
+   "trades": 7,
+   "win": 0.571,
+   "break_even_win": 0.417,
+   "net_r": 0.94,
+   "mean_r": 0.1343,
+   "se": 0.2808,
+   "pf": 1.864,
+   "avg_win": 0.507,
+   "avg_loss": 0.363
+  },
+  "AUS200m": {
+   "trades": 11,
+   "win": 0.0,
+   "break_even_win": 1.0,
+   "net_r": -5.85,
+   "mean_r": -0.5322,
+   "se": 0.0982,
+   "pf": 0.0,
+   "avg_win": 0.0,
+   "avg_loss": 0.532
+  },
+  "HK50m": {
+   "trades": 5,
+   "win": 0.2,
+   "break_even_win": 0.27,
+   "net_r": -0.63,
+   "mean_r": -0.1268,
+   "se": 0.4198,
+   "pf": 0.676,
+   "avg_win": 1.323,
+   "avg_loss": 0.489
+  },
+  "EURJPYm": {
+   "trades": 7,
+   "win": 0.0,
+   "break_even_win": 1.0,
+   "net_r": -40.75,
+   "mean_r": -5.8219,
+   "se": 3.0021,
+   "pf": 0.0,
+   "avg_win": 0.0,
+   "avg_loss": 5.822
+  },
+  "EURAUDm": {
+   "trades": 11,
+   "win": 0.182,
+   "break_even_win": 0.605,
+   "net_r": -3.75,
+   "mean_r": -0.3408,
+   "se": 0.1337,
+   "pf": 0.145,
+   "avg_win": 0.319,
+   "avg_loss": 0.487
+  }
+ },
+ "per_side": {
+  "buy": {
+   "trades": 138,
+   "win": 0.319,
+   "break_even_win": 0.608,
+   "net_r": -51.31,
+   "mean_r": -0.3718,
+   "se": 0.1896,
+   "pf": 0.301,
+   "avg_win": 0.503,
+   "avg_loss": 0.781
+  },
+  "sell": {
+   "trades": 127,
+   "win": 0.283,
+   "break_even_win": 0.448,
+   "net_r": -19.21,
+   "mean_r": -0.1512,
+   "se": 0.0494,
+   "pf": 0.487,
+   "avg_win": 0.507,
+   "avg_loss": 0.412
+  }
+ },
+ "exits": {
+  "signal": 225,
+  "end_of_data": 28,
+  "stop": 12
+ },
+ "stress": {
+  "trades": 266,
+  "win": 0.259,
+  "break_even_win": 0.637,
+  "net_r": -142.86,
+  "mean_r": -0.5371,
+  "se": 0.1945,
+  "pf": 0.2,
+  "avg_win": 0.517,
+  "avg_loss": 0.906
+ },
+ "conservative_swap": {
+  "trades": 265,
+  "win": 0.211,
+  "break_even_win": 0.529,
+  "net_r": -72.36,
+  "mean_r": -0.2731,
+  "se": 0.0342,
+  "pf": 0.238,
+  "avg_win": 0.404,
+  "avg_loss": 0.455
+ },
+ "slices_net_r": [
+  -21.91,
+  -29.16,
+  -2.61,
+  -11.57,
+  -5.27
+ ],
+ "variants": {
+  "lookback_days=189": {
+   "trades": 331,
+   "win": 0.245,
+   "break_even_win": 0.525,
+   "net_r": -95.33,
+   "mean_r": -0.288,
+   "se": 0.0754,
+   "pf": 0.294,
+   "avg_win": 0.489,
+   "avg_loss": 0.54
+  },
+  "lookback_days=315": {
+   "trades": 242,
+   "win": 0.26,
+   "break_even_win": 0.574,
+   "net_r": -87.57,
+   "mean_r": -0.3619,
+   "se": 0.1801,
+   "pf": 0.262,
+   "avg_win": 0.493,
+   "avg_loss": 0.663
+  },
+  "atr_period=15": {
+   "trades": 265,
+   "win": 0.302,
+   "break_even_win": 0.543,
+   "net_r": -70.56,
+   "mean_r": -0.2663,
+   "se": 0.1012,
+   "pf": 0.364,
+   "avg_win": 0.505,
+   "avg_loss": 0.6
+  },
+  "atr_period=25": {
+   "trades": 266,
+   "win": 0.301,
+   "break_even_win": 0.543,
+   "net_r": -70.87,
+   "mean_r": -0.2664,
+   "se": 0.1015,
+   "pf": 0.362,
+   "avg_win": 0.503,
+   "avg_loss": 0.598
+  },
+  "stop_atr=7.5": {
+   "trades": 279,
+   "win": 0.287,
+   "break_even_win": 0.53,
+   "net_r": -97.95,
+   "mean_r": -0.3511,
+   "se": 0.1279,
+   "pf": 0.356,
+   "avg_win": 0.678,
+   "avg_loss": 0.765
+  },
+  "stop_atr=12.5": {
+   "trades": 265,
+   "win": 0.302,
+   "break_even_win": 0.544,
+   "net_r": -56.96,
+   "mean_r": -0.215,
+   "se": 0.0813,
+   "pf": 0.362,
+   "avg_win": 0.404,
+   "avg_loss": 0.482
+  }
+ },
+ "random": {
+  "mean_r": -0.205,
+  "p05": -0.3602,
+  "p95": -0.0882,
+  "p_value": 0.7824
+ },
+ "months": {
+  "months": 69,
+  "positive_share": 0.145,
+  "mean_r": -1.02,
+  "worst_r": -23.78,
+  "best_r": 3.83,
+  "mean_pct": -0.51,
+  "worst_pct": -11.89,
+  "by_month": {
+   "2018-04": 0.0,
+   "2018-05": -1.0,
+   "2018-06": 0.0,
+   "2018-07": -5.4,
+   "2018-08": -2.0,
+   "2018-09": -2.41,
+   "2018-10": -1.26,
+   "2018-11": 0.0,
+   "2018-12": -0.46,
+   "2019-01": -2.24,
+   "2019-02": -3.99,
+   "2019-03": -0.74,
+   "2019-04": -0.8,
+   "2019-05": 0.0,
+   "2019-06": -1.34,
+   "2019-07": -0.57,
+   "2019-08": 0.0,
+   "2019-09": -0.8,
+   "2019-10": -0.8,
+   "2019-11": 0.0,
+   "2019-12": -0.16,
+   "2020-01": -0.76,
+   "2020-02": -0.67,
+   "2020-03": -4.22,
+   "2020-04": -0.53,
+   "2020-05": 0.0,
+   "2020-06": -2.41,
+   "2020-07": 0.0,
+   "2020-08": -2.88,
+   "2020-09": -0.43,
+   "2020-10": 0.0,
+   "2020-11": -1.16,
+   "2020-12": -1.41,
+   "2021-01": 0.73,
+   "2021-02": 0.19,
+   "2021-03": -2.87,
+   "2021-04": 0.0,
+   "2021-05": 0.5,
+   "2021-06": 3.83,
+   "2021-07": 0.0,
+   "2021-08": 0.69,
+   "2021-09": -0.35,
+   "2021-10": -0.94,
+   "2021-11": -1.21,
+   "2021-12": -1.13,
+   "2022-01": 0.0,
+   "2022-02": 0.36,
+   "2022-03": -23.78,
+   "2022-04": 0.0,
+   "2022-05": -0.97,
+   "2022-06": 0.07,
+   "2022-07": -0.04,
+   "2022-08": -0.8,
+   "2022-09": -0.01,
+   "2022-10": -0.64,
+   "2022-11": 0.0,
+   "2022-12": -0.22,
+   "2023-01": -2.09,
+   "2023-02": -0.77,
+   "2023-03": -2.72,
+   "2023-04": -0.26,
+   "2023-05": -0.77,
+   "2023-06": 0.0,
+   "2023-07": 0.98,
+   "2023-08": 0.88,
+   "2023-09": 0.0,
+   "2023-10": 3.57,
+   "2023-11": 0.0,
+   "2023-12": -4.29
+  }
+ },
+ "min_lot_risk_usd_median": 69.22,
+ "skipped_tight_stop": 0,
+ "engine_difference_r": 3.552713678800501e-15,
+ "checks": {
+  "trades": {
+   "value": 265,
+   "pass": true
+  },
+  "win rate": {
+   "value": 0.302,
+   "pass": true
+  },
+  "profit factor": {
+   "value": 0.364,
+   "pass": false
+  },
+  "random p": {
+   "value": 0.7824,
+   "pass": false
+  },
+  "costs x2 PF": {
+   "value": 0.2,
+   "pass": false
+  },
+  "conservative swap PF": {
+   "value": 0.238,
+   "pass": false
+  },
+  "positive slices": {
+   "value": 0.0,
+   "pass": false
+  },
+  "positive variants": {
+   "value": 0.0,
+   "pass": false
+  },
+  "positive symbols": {
+   "value": 0.286,
+   "pass": false
+  },
+  "positive months": {
+   "value": 0.145,
+   "pass": false
+  }
+ },
+ "in_sample_passed": false,
+ "controls": {},
+ "target": {
+  "months": 69,
+  "mean_month_r": -1.022,
+  "positive_months": 0.145,
+  "usd_per_month_at_risk_limit": -10.22,
+  "min_lot_risk_usd": 69.22,
+  "reachable": false,
+  "why": "ขาดทุนโดยเฉลี่ย เพิ่มขนาดไม้ยิ่งขาดทุนมากขึ้น"
+ }
+}
