@@ -1,0 +1,346 @@
+{
+ "trial": "index_gap_fade",
+ "number": 54,
+ "params_hash": "651def53cb25",
+ "period": [
+  "2019-07-16 07:45:00+00:00",
+  "2023-12-29 20:45:00+00:00"
+ ],
+ "pooled": {
+  "trades": 2221,
+  "win": 0.463,
+  "break_even_win": 0.574,
+  "net_r": -331.96,
+  "mean_r": -0.1495,
+  "se": 0.0158,
+  "pf": 0.64,
+  "avg_win": 0.574,
+  "avg_loss": 0.774
+ },
+ "gross_r": -87.11,
+ "avg_cost_r": 0.1102,
+ "avg_bars_held": 14.4,
+ "drawdown_pct": 81.63,
+ "per_symbol": {
+  "US500m": {
+   "trades": 449,
+   "win": 0.437,
+   "break_even_win": 0.568,
+   "net_r": -82.34,
+   "mean_r": -0.1834,
+   "se": 0.0359,
+   "pf": 0.589,
+   "avg_win": 0.601,
+   "avg_loss": 0.791
+  },
+  "USTECm": {
+   "trades": 427,
+   "win": 0.482,
+   "break_even_win": 0.561,
+   "net_r": -47.46,
+   "mean_r": -0.1111,
+   "se": 0.0374,
+   "pf": 0.73,
+   "avg_win": 0.624,
+   "avg_loss": 0.796
+  },
+  "US30m": {
+   "trades": 453,
+   "win": 0.47,
+   "break_even_win": 0.578,
+   "net_r": -65.04,
+   "mean_r": -0.1436,
+   "se": 0.0346,
+   "pf": 0.648,
+   "avg_win": 0.563,
+   "avg_loss": 0.771
+  },
+  "DE30m": {
+   "trades": 499,
+   "win": 0.491,
+   "break_even_win": 0.584,
+   "net_r": -63.91,
+   "mean_r": -0.1281,
+   "se": 0.0339,
+   "pf": 0.687,
+   "avg_win": 0.574,
+   "avg_loss": 0.805
+  },
+  "JP225m": {
+   "trades": 393,
+   "win": 0.43,
+   "break_even_win": 0.585,
+   "net_r": -73.21,
+   "mean_r": -0.1863,
+   "se": 0.0344,
+   "pf": 0.535,
+   "avg_win": 0.498,
+   "avg_loss": 0.702
+  }
+ },
+ "per_side": {
+  "buy": {
+   "trades": 903,
+   "win": 0.486,
+   "break_even_win": 0.582,
+   "net_r": -121.08,
+   "mean_r": -0.1341,
+   "se": 0.0257,
+   "pf": 0.681,
+   "avg_win": 0.588,
+   "avg_loss": 0.817
+  },
+  "sell": {
+   "trades": 1318,
+   "win": 0.448,
+   "break_even_win": 0.57,
+   "net_r": -210.88,
+   "mean_r": -0.16,
+   "se": 0.02,
+   "pf": 0.612,
+   "avg_win": 0.564,
+   "avg_loss": 0.747
+  }
+ },
+ "exits": {
+  "target": 829,
+  "signal": 728,
+  "stop": 664
+ },
+ "stress": {
+  "trades": 2221,
+  "win": 0.366,
+  "break_even_win": 0.607,
+  "net_r": -809.42,
+  "mean_r": -0.3644,
+  "se": 0.0172,
+  "pf": 0.373,
+  "avg_win": 0.593,
+  "avg_loss": 0.917
+ },
+ "conservative_swap": {
+  "trades": 2221,
+  "win": 0.46,
+  "break_even_win": 0.574,
+  "net_r": -341.35,
+  "mean_r": -0.1537,
+  "se": 0.0158,
+  "pf": 0.634,
+  "avg_win": 0.577,
+  "avg_loss": 0.777
+ },
+ "slices_net_r": [
+  -61.64,
+  -80.32,
+  -56.53,
+  -64.49,
+  -68.98
+ ],
+ "variants": {
+  "min_gap_atr=0.15": {
+   "trades": 2712,
+   "win": 0.49,
+   "break_even_win": 0.599,
+   "net_r": -385.66,
+   "mean_r": -0.1422,
+   "se": 0.0138,
+   "pf": 0.641,
+   "avg_win": 0.519,
+   "avg_loss": 0.777
+  },
+  "min_gap_atr=0.25": {
+   "trades": 1806,
+   "win": 0.439,
+   "break_even_win": 0.554,
+   "net_r": -291.22,
+   "mean_r": -0.1613,
+   "se": 0.018,
+   "pf": 0.628,
+   "avg_win": 0.62,
+   "avg_loss": 0.771
+  },
+  "max_gap_atr=0.45": {
+   "trades": 1686,
+   "win": 0.496,
+   "break_even_win": 0.594,
+   "net_r": -219.25,
+   "mean_r": -0.13,
+   "se": 0.0175,
+   "pf": 0.671,
+   "avg_win": 0.535,
+   "avg_loss": 0.784
+  },
+  "max_gap_atr=0.75": {
+   "trades": 2519,
+   "win": 0.448,
+   "break_even_win": 0.568,
+   "net_r": -412.11,
+   "mean_r": -0.1636,
+   "se": 0.0151,
+   "pf": 0.619,
+   "avg_win": 0.592,
+   "avg_loss": 0.777
+  },
+  "atr_period=10": {
+   "trades": 2245,
+   "win": 0.461,
+   "break_even_win": 0.575,
+   "net_r": -345.55,
+   "mean_r": -0.1539,
+   "se": 0.0157,
+   "pf": 0.631,
+   "avg_win": 0.573,
+   "avg_loss": 0.774
+  },
+  "atr_period=18": {
+   "trades": 2206,
+   "win": 0.466,
+   "break_even_win": 0.576,
+   "net_r": -327.72,
+   "mean_r": -0.1486,
+   "se": 0.0158,
+   "pf": 0.641,
+   "avg_win": 0.57,
+   "avg_loss": 0.775
+  },
+  "stop_atr=0.375": {
+   "trades": 2221,
+   "win": 0.427,
+   "break_even_win": 0.541,
+   "net_r": -424.34,
+   "mean_r": -0.1911,
+   "se": 0.0189,
+   "pf": 0.632,
+   "avg_win": 0.769,
+   "avg_loss": 0.907
+  },
+  "stop_atr=0.625": {
+   "trades": 2221,
+   "win": 0.483,
+   "break_even_win": 0.593,
+   "net_r": -275.13,
+   "mean_r": -0.1239,
+   "se": 0.0136,
+   "pf": 0.641,
+   "avg_win": 0.459,
+   "avg_loss": 0.668
+  }
+ },
+ "random": {
+  "mean_r": -0.1089,
+  "p05": -0.1338,
+  "p95": -0.0842,
+  "p_value": 0.996
+ },
+ "months": {
+  "months": 53,
+  "positive_share": 0.094,
+  "mean_r": -6.26,
+  "worst_r": -21.07,
+  "best_r": 6.5,
+  "mean_pct": -3.13,
+  "worst_pct": -10.53,
+  "by_month": {
+   "2019-08": -8.99,
+   "2019-09": -6.77,
+   "2019-10": -10.84,
+   "2019-11": -13.79,
+   "2019-12": -2.24,
+   "2020-01": -6.5,
+   "2020-02": -13.27,
+   "2020-03": 6.5,
+   "2020-04": -5.79,
+   "2020-05": -1.13,
+   "2020-06": -4.48,
+   "2020-07": -2.95,
+   "2020-08": -6.02,
+   "2020-09": -5.22,
+   "2020-10": -14.6,
+   "2020-11": -9.74,
+   "2020-12": 0.07,
+   "2021-01": -8.04,
+   "2021-02": -0.92,
+   "2021-03": -16.04,
+   "2021-04": -9.23,
+   "2021-05": -9.99,
+   "2021-06": -2.95,
+   "2021-07": -7.46,
+   "2021-08": -8.11,
+   "2021-09": -9.13,
+   "2021-10": -3.63,
+   "2021-11": -2.65,
+   "2021-12": -4.95,
+   "2022-01": -1.23,
+   "2022-02": -4.58,
+   "2022-03": -4.81,
+   "2022-04": -9.3,
+   "2022-05": -21.07,
+   "2022-06": 1.39,
+   "2022-07": -5.49,
+   "2022-08": -4.68,
+   "2022-09": -6.42,
+   "2022-10": 2.04,
+   "2022-11": -3.24,
+   "2022-12": -13.02,
+   "2023-01": 0.62,
+   "2023-02": -3.35,
+   "2023-03": -8.58,
+   "2023-04": -1.21,
+   "2023-05": -12.37,
+   "2023-06": -11.95,
+   "2023-07": -7.78,
+   "2023-08": -2.83,
+   "2023-09": -10.13,
+   "2023-10": -13.12,
+   "2023-11": -1.17,
+   "2023-12": -0.85
+  }
+ },
+ "min_lot_risk_usd_median": 6.45,
+ "skipped_tight_stop": 0,
+ "engine_difference_r": 4.9460435747050724e-14,
+ "checks": {
+  "trades": {
+   "value": 2221,
+   "pass": true
+  },
+  "win rate": {
+   "value": 0.463,
+   "pass": false
+  },
+  "profit factor": {
+   "value": 0.64,
+   "pass": false
+  },
+  "random p": {
+   "value": 0.996,
+   "pass": false
+  },
+  "costs x2 PF": {
+   "value": 0.373,
+   "pass": false
+  },
+  "conservative swap PF": {
+   "value": 0.634,
+   "pass": false
+  },
+  "positive slices": {
+   "value": 0.0,
+   "pass": false
+  },
+  "positive variants": {
+   "value": 0.0,
+   "pass": false
+  },
+  "positive symbols": {
+   "value": 0.0,
+   "pass": false
+  },
+  "positive months": {
+   "value": 0.094,
+   "pass": false
+  }
+ },
+ "in_sample_passed": false,
+ "controls": {}
+}

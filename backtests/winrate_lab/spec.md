@@ -48,3 +48,13 @@ Registered 2026-12-26 after the round 1 in-sample results and before any run of 
 - Eight trials today, so the random-baseline limit is 0.05 / 8 = 0.006.
 - Correction for trial 53: today's swap is a fixed number of points, but index prices were about half as high in 2020. The swap is scaled with the price, otherwise the old years are charged double. The conservative case (10% per year) is unchanged.
 - All other criteria and the decision rule are as above. Round 1 results stay as they are.
+
+## Trial 56 `index_dip_history`: is the dip effect real outside 2019-2023?
+Registered 2026-12-26 after rounds 1 and 2, before any price of these two series was read. Not a rescue of trials 49 or 53: their verdicts and their closed holdout stay.
+- Data: FRED daily closes `NASDAQ100` and `NIKKEI225`, 1990-01-01 to 2019-07-15 (ends where trial 49 starts). Closes only, so the RSI rule of `index_dip` can be tested, `index_ibs` cannot.
+- Rule and parameters of `index_dip`: close above its 200-day average and RSI(2) < 10 -> buy at that close; sell at the first close above the 5-day average, or after 10 trading days. No stop (needs highs and lows), so results are in percent of price, not R.
+- Costs: 7 bp per round trip (spread and slippage of 2020-2023) plus financing of 9.4% per year on calendar days held (today's USTEC swap). Higher than the real cost in most of these years.
+- Random baseline: 2,000 runs of the same number of trades and holding times per index on random days above the 200-day average.
+- Criteria: trades >= 100, win rate >= 60%, PF >= 1.2, random p <= 0.0055 (0.05 / 9 trials), both indices positive, at least 60% of 5 time slices positive.
+- Decision: all hold -> the effect is **SUPPORTED** on independent data, which justifies a demo forward test of `index_ibs` / `index_dip` at small risk. Any fails -> **NOT SUPPORTED** and none of today's ideas is recommended. No third index or other period is tried afterwards.
+- Also reported, not a criterion: the same test with entry and exit one day later (a reader who cannot trade at the close).

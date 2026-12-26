@@ -86,3 +86,14 @@ USTECm = { tz = "America/New_York", open = "09:30", close = "16:00" }
 US30m = { tz = "America/New_York", open = "09:30", close = "16:00" }
 DE30m = { tz = "Europe/Berlin", open = "09:00", close = "17:30" }
 JP225m = { tz = "Asia/Tokyo", open = "09:00", close = "15:00" }
+
+[history]
+# Trial 56: FRED daily closes. Read only by backtests/winrate_lab/history.py.
+series = ["NASDAQ100", "NIKKEI225"]
+start = "1990-01-01"
+end = "2019-07-15"
+round_trip_bp = 7
+financing_annual_pct = 9.4
+max_hold_days = 10
+random_runs = 2000
+max_random_p = 0.0055
