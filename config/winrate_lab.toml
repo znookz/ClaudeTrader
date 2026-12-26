@@ -1,0 +1,66 @@
+# Research trials 48+ (high win rate ideas). Read only by backtests/winrate_lab. No bot reads this file.
+
+[data]
+# Kept apart from data/<SYMBOL>/ so that earlier reports stay comparable.
+dir = "data/research"
+start_utc = "2014-01-01"
+timeframes = ["D1", "H1", "M15"]
+workers = 6
+crosses = ["AUDCADm", "AUDNZDm", "NZDCADm", "EURGBPm", "EURCHFm", "GBPCADm", "GBPCHFm", "AUDCHFm", "EURCADm"]
+majors = ["EURUSDm", "GBPUSDm", "AUDUSDm", "NZDUSDm", "USDCADm", "USDCHFm", "USDJPYm"]
+others = ["EURJPYm", "GBPJPYm", "EURAUDm"]
+indices = ["US500m", "USTECm", "US30m", "DE30m", "UK100m", "JP225m", "AUS200m", "HK50m"]
+metals = ["XAUUSDm", "XAGUSDm"]
+crypto = ["BTCUSDm"]
+
+[test]
+# First day with real spread data for all FX/metals. Indices start later (2019-07).
+start_utc = "2017-05-02"
+# Later data is the holdout: opened once per trial, only if every in-sample criterion holds.
+in_sample_end_utc = "2024-01-01"
+# MT5 stores the MINIMUM spread of each bar. Around the 17:00 New York rollover real ticks were ~2x that
+# (checked on ticks 2026-12-07..19), so bars from 16:45 to 19:00 New York are charged this multiple.
+rollover_spread_multiple = 3
+random_runs = 500
+seed = 20261226
+# Money figures in the report only. Simple sum, no compounding.
+report_risk_pct = 0.5
+
+[conservative_swap_annual_pct]
+# Charged on both sides, because the broker swap is a snapshot (several symbols show 0 today).
+crosses = 3
+majors = 3
+others = 3
+metals = 5
+indices = 10
+
+[criteria]
+# Pooled over the symbols of a trial. Shared thresholds come from config/backtest.toml.
+min_trades = 100
+min_win_rate = 0.60
+min_profit_factor = 1.2
+# 0.05 / 5 trials
+max_random_p = 0.01
+min_positive_symbol_share = 0.6
+min_positive_month_share = 0.6
+holdout_min_trades = 40
+holdout_min_profit_factor = 1.1
+holdout_min_win_rate = 0.55
+
+[trials.night_revert]
+number = 48
+groups = ["crosses"]
+[trials.index_dip]
+number = 49
+groups = ["indices"]
+[trials.cross_daily_revert]
+number = 50
+groups = ["crosses"]
+[trials.gold_dip]
+number = 51
+symbols = ["XAUUSDm"]
+min_trades = 40
+[trials.weekend_gap]
+number = 52
+groups = ["crosses", "majors", "metals"]
+extra_symbols = ["EURJPYm", "EURAUDm"]

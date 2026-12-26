@@ -1,0 +1,14 @@
+# night_revert (trial 48). Rules: spec.md. Times are New York local (the FX day rolls over at 17:00).
+bb_period = 20
+bb_width = 2.0
+atr_period = 14
+stop_atr = 3.0
+# Distance to the average must be at least this many spreads, otherwise cost eats the target.
+min_target_spreads = 3.0
+entry_start_ny = "19:00"
+entry_end_ny = "01:00"
+flat_ny = "02:00"
+
+[timeframes]
+direction = "H1"
+signal = "M15"

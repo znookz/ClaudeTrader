@@ -1,0 +1,9 @@
+# weekend_gap (trial 52). Rules: spec.md. Times are New York local.
+min_gap_atr = 0.25
+atr_period = 14
+stop_atr = 1.0
+flat_ny = "16:00"
+
+[timeframes]
+direction = "H1"
+signal = "M15"
