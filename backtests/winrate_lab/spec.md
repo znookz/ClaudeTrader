@@ -121,3 +121,38 @@ Months, drawdown and USD are reported but are not criteria: one index gives abou
 - The index rose 66% in the period, but random long entries with the same rules, financing and holding times ended at zero, so a positive result was not automatic.
 - If the true edge is +0.04R per trade, about 580 trades (over 20 years at 27 per year) are needed to confirm it. A demo test of this rule would not answer the question in a useful time.
 - As registered, buying index dips is closed as an idea on historical data.
+
+## Round 3 (trials 58-63): trend, breakout and calendar ideas, measured against the user's goal
+Registered 2026-12-26, before any return or P/L of these six was computed (only signal counts and stop widths were looked at). The user's goal: at least 100 USD per month from 1,000 USD, that is 10% per month.
+
+| No. | Name | Symbols | Idea |
+|---|---|---|---|
+| 58 | `btc_trend` | BTC | 20-day breakout both ways, exit on a 10-day break; the most volatile market here |
+| 59 | `trend_multi` | 28 (no BTC, no GBPJPY) | 12-month time-series momentum, monthly, spread over many markets |
+| 60 | `index_noise_breakout` | US500, USTEC, US30 | intraday move beyond its usual size for that time of day continues; flat at the close |
+| 61 | `london_break` | 7 majors, EURJPY | first M15 close outside the Asian range during the London morning |
+| 62 | `gold_night` | gold | buy at 19:00, sell at 03:00 New York every night |
+| 63 | `turn_of_month` | US500, USTEC, US30, DE30, JP225 | long over the last trading day and the first three of the month |
+
+- **Method** as above: same engine, costs, news blackout, in-sample up to 2023-12-31, sensitivity, slices, conservative swap (BTC 15% per year).
+- **Changed criteria, and why**: win rate is reported but not required. Trend and breakout rules win fewer than half of their trades by design; the break-even win rate and PF decide. Months positive >= 50% to show an edge; the 60% limit moves to the goal test below. Random p <= 0.008 (0.05 / 6). `btc_trend` needs 40 trades. All other criteria are unchanged.
+- **Random baseline** of trials 60 and 61: random days at the same clock time, so that random trades do not stay open overnight and pay costs the strategy never pays. Trial 62 is compared with buying at other hours of the day, trials 58, 59 and 63 with other days.
+- **Not independent**: trial 61 is the fifth breakout idea (four failed on gold), trial 59 is the diversified version of trial 47, trials 60 and 63 use indices already used in rounds 1 and 2.
+- **Known beforehand**: that BTC and stock indices rose strongly over these years is common knowledge. The random baseline keeps the same buy/sell mix, so the rise alone does not pass.
+
+### Goal test (`target.py`, values in `config/winrate_lab.toml [target]`)
+Fixed USD risk per trade, chosen so that the average month is exactly +100 USD. 10,000 paths of 12 real months drawn with replacement, starting at 1,000 USD with no withdrawals.
+**Goal reachable** only if all hold: average month positive, account at or below 500 USD in at most 10% of the paths, at least 60% of months positive, and the minimum lot fits into the needed risk. The goal test is only a claim about the future if the trial also passes the edge criteria.
+
+What the goal requires in general (normal daily returns, 10% average month, fixed share of equity):
+| Yearly return / yearly volatility | Chance of losing half within 12 months | Months positive |
+|---|---|---|
+| 0.5 | 89% | 56% |
+| 1.0 (a good fund) | 40% | 61% |
+| 1.5 | 10% | 67% |
+| 2.0 | 1% | 72% |
+
+### Decision (fixed)
+- Any edge criterion fails -> **NOT SUPPORTED**: no parameter change, no picking of symbols, sides or hours, holdout stays closed.
+- All hold -> holdout opened once: trades >= 40 (BTC 20), PF >= 1.1, positive net R. The holdout of the index trials excludes USTEC, because trial 57 closed that period for it.
+- Supported and goal reachable -> proposed to the user for demo. Supported but goal not reachable -> reported with the monthly profit that is realistic at the configured risk limit.

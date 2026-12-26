@@ -1,0 +1,8 @@
+# trend_multi (trial 59). Rules: spec.md. Days end at 17:00 New York.
+lookback_days = 252
+atr_period = 20
+stop_atr = 10.0
+
+[timeframes]
+direction = "D1"
+signal = "H1"

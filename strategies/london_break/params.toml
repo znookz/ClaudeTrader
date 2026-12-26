@@ -1,0 +1,10 @@
+# london_break (trial 61). Rules: spec.md. Clock times are New York (London = +5 h except about 3 weeks per year).
+stop_range = 1.0
+asia_start_ny = "19:00"
+asia_end_ny = "03:00"
+last_entry_ny = "06:00"
+flat_ny = "11:30"
+
+[timeframes]
+direction = "D1"
+signal = "M15"

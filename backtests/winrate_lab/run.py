@@ -29,6 +29,7 @@ WORKERS = 12
 DAYS_PER_YEAR = 365
 WIDE_SPREAD_FROM, WIDE_SPREAD_TO = 1440 - 15, 120  # 16:45-19:00 นิวยอร์ก นับจาก rollover
 CONTROL = {"gold_dip": ["XAGUSDm"], "gold_night_revert": ["XAGUSDm"]}
+OVERRIDES = ("min_trades", "max_random_p", "min_win_rate", "min_positive_month_share", "holdout_min_trades", "holdout_min_win_rate")
 INJECTED = ("point", "session")  # ค่าที่ runner ใส่ตาม symbol ไม่ใช่พารามิเตอร์ของกลยุทธ์
 
 
@@ -108,8 +109,9 @@ class Case:
         return ((exit_price - fill) * side + swap) / stop
 
 
-def random_means(case: Case, signals: pd.DataFrame, trades: pd.DataFrame, runs: int, seed: int) -> list[tuple[float, int]]:
-    """(ผลรวม R, จำนวนไม้) ของแต่ละรอบสุ่ม: จำนวนไม้ สัดส่วน buy/sell เวลาถือ และสูตร stop เดียวกัน แต่สุ่มเวลาเข้า"""
+def random_means(case: Case, signals: pd.DataFrame, trades: pd.DataFrame, runs: int, seed: int, same_clock: bool = False) -> list[tuple[float, int]]:
+    """(ผลรวม R, จำนวนไม้) ของแต่ละรอบสุ่ม: จำนวนไม้ สัดส่วน buy/sell เวลาถือ และสูตร stop เดียวกัน แต่สุ่มเวลาเข้า
+    same_clock: สุ่มเฉพาะวัน คงเวลาของวันไว้ ใช้กับกลยุทธ์ที่ปิดในวันเดียว ไม่ให้ฝั่งสุ่มถือข้ามคืนแล้วเสียต้นทุนเพิ่ม"""
     if trades.empty:
         return [(0.0, 0)] * runs
     stop = signals["stop_ref"].to_numpy(float)
@@ -119,7 +121,17 @@ def random_means(case: Case, signals: pd.DataFrame, trades: pd.DataFrame, runs: 
     rng, n = np.random.default_rng([seed, *case.symbol.encode()]), len(trades)
     pick = rng.choice(rows, (runs, n)).ravel()
     side = np.where(rng.random(runs * n) < (trades["side"] == LONG).mean(), 1, -1)
-    hold = rng.choice(np.maximum(trades["bars_held"].to_numpy(int), 1), runs * n)
+    held = np.maximum(trades["bars_held"].to_numpy(int), 1)
+    if same_clock:
+        clock, _ = ny_clock(case.bars["time"])
+        clock = clock.to_numpy()
+        source = rng.integers(0, n, runs * n)
+        hold, wanted = held[source], clock[case.bars["time"].searchsorted(trades["entry_time"]) - 1][source]
+        for minute in np.unique(wanted):
+            mine = wanted == minute
+            pick[mine] = rng.choice(rows[clock[rows] == minute], int(mine.sum()))
+    else:
+        hold = rng.choice(held, runs * n)
     r = case.fixed_exit(pick + 1, side, stop[pick], hold).reshape(runs, n)
     return [(float(x), n) for x in r.sum(axis=1)]
 
@@ -155,7 +167,7 @@ def in_sample(job: tuple[str, str]) -> dict:
         "trades": trades.assign(symbol=symbol, min_lot_risk_usd=trades["stop_distance"] * case.usd_per_price),
         "stress": case.run(case.costs.stressed(case.bt["costs"]["stress_multiplier"]), signals)["net_r"].tolist(),
         "conservative": case.run(case.conservative, signals)["net_r"].tolist(), "variants": variants,
-        "random": random_means(case, signals, trades, cfg["test"]["random_runs"], cfg["test"]["seed"]),
+        "random": random_means(case, signals, trades, cfg["test"]["random_runs"], cfg["test"]["seed"], cfg["trials"][trial].get("random_same_clock", False)),
         "engine_difference": engine_difference(case, trades),
     }
 
@@ -181,7 +193,7 @@ def monthly(trades: pd.DataFrame, risk_pct: float, first, last) -> dict:
 def pooled(parts: list[dict], cfg: dict) -> tuple[dict, pd.DataFrame]:
     trial = parts[0]["trial"]
     bt = load_backtest_config()
-    crit = {**bt["criteria"], **cfg["criteria"], **{k: v for k, v in cfg["trials"][trial].items() if k in ("min_trades", "max_random_p")}}
+    crit = {**bt["criteria"], **cfg["criteria"], **{k: v for k, v in cfg["trials"][trial].items() if k in OVERRIDES}}
     trades = pd.concat([p["trades"] for p in parts if len(p["trades"])]).sort_values(["exit_time", "symbol"]).reset_index(drop=True)
     pool = lambda key: stats(np.concatenate([p[key] for p in parts]))
     total, stress, conservative = stats(trades["net_r"]), pool("stress"), pool("conservative")
@@ -224,12 +236,13 @@ def open_holdout(trial: str, cfg: dict) -> dict:
     if not report.get("in_sample_passed"):
         raise SystemExit("in-sample ไม่ผ่านครบทุกข้อ ห้ามเปิด holdout (spec.md)")
     parts = {}
-    for s in trial_symbols(cfg, trial):
+    mine = cfg["trials"][trial]
+    for s in [x for x in trial_symbols(cfg, trial) if x not in mine.get("holdout_exclude", [])]:
         case = Case(trial, s, holdout=True)
         t = case.run()
         parts[s] = t[t["entry_time"] >= case.cut]
     trades = pd.concat(parts.values()).sort_values("exit_time")
-    total, crit = stats(trades["net_r"]), cfg["criteria"]
+    total, crit = stats(trades["net_r"]), {**cfg["criteria"], **{k: v for k, v in mine.items() if k in OVERRIDES}}
     record_holdout_run(load_backtest_config(), trial, "+".join(parts), report["params_hash"], {"trades": total["trades"], "profit_factor": total.get("pf")})
     passed = total["trades"] >= crit["holdout_min_trades"] and total["win"] >= crit["holdout_min_win_rate"] and (total["pf"] or 0) >= crit["holdout_min_profit_factor"] and total["net_r"] > 0
     report["holdout"] = {"pooled": total, "per_symbol": {s: stats(t["net_r"]) for s, t in parts.items()}, "months": monthly(trades, cfg["test"]["report_risk_pct"], pd.Timestamp(cfg["test"]["in_sample_end_utc"], tz="UTC"), trades["exit_time"].max()),

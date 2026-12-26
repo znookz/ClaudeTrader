@@ -1,0 +1,9 @@
+# btc_trend (trial 58). Rules: spec.md. Days end at 17:00 New York.
+entry_days = 20
+exit_days = 10
+atr_period = 20
+stop_atr = 3.0
+
+[timeframes]
+direction = "D1"
+signal = "H1"

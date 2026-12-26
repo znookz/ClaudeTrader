@@ -1,0 +1,9 @@
+# turn_of_month (trial 63). Rules: spec.md. Days end at 17:00 New York.
+days_before = 1
+days_after = 3
+atr_period = 14
+stop_atr = 3.0
+
+[timeframes]
+direction = "D1"
+signal = "H1"

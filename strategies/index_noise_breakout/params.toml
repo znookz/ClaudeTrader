@@ -1,0 +1,14 @@
+# index_noise_breakout (trial 60). Rules: spec.md. Clock times are New York.
+noise_days = 14
+band_mult = 1.0
+atr_period = 14
+stop_atr = 1.0
+cash_open_ny = "09:30"
+first_entry_ny = "10:00"
+last_entry_ny = "15:00"
+flat_ny = "15:45"
+cash_close_ny = "16:00"
+
+[timeframes]
+direction = "D1"
+signal = "M15"

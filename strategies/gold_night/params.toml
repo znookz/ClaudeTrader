@@ -1,0 +1,8 @@
+# gold_night (trial 62). Rules: spec.md. Clock times are New York.
+exit_ny = "03:00"
+atr_period = 14
+stop_atr = 1.0
+
+[timeframes]
+direction = "D1"
+signal = "H1"

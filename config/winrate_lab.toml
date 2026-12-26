@@ -33,6 +33,7 @@ majors = 3
 others = 3
 metals = 5
 indices = 10
+crypto = 15
 
 [criteria]
 # Pooled over the symbols of a trial. Shared thresholds come from config/backtest.toml.
@@ -79,6 +80,74 @@ max_random_p = 0.006
 number = 55
 symbols = ["XAUUSDm"]
 max_random_p = 0.006
+
+# Round 3 (registered before any run): trend, breakout and calendar ideas. Win rate is reported, not required:
+# trend rules win less than half of their trades by design. Six trials, so 0.05 / 6 = 0.008.
+[trials.btc_trend]
+number = 58
+symbols = ["BTCUSDm"]
+min_trades = 40
+min_win_rate = 0.0
+min_positive_month_share = 0.5
+max_random_p = 0.008
+swap_scaled_to_price = true
+holdout_min_trades = 20
+holdout_min_win_rate = 0.0
+[trials.trend_multi]
+number = 59
+groups = ["crosses", "majors", "metals", "indices"]
+extra_symbols = ["EURJPYm", "EURAUDm"]
+min_win_rate = 0.0
+min_positive_month_share = 0.5
+max_random_p = 0.008
+swap_scaled_to_price = true
+holdout_min_win_rate = 0.0
+holdout_exclude = ["USTECm"]
+[trials.index_noise_breakout]
+number = 60
+symbols = ["US500m", "USTECm", "US30m"]
+min_win_rate = 0.0
+min_positive_month_share = 0.5
+max_random_p = 0.008
+random_same_clock = true
+holdout_min_win_rate = 0.0
+holdout_exclude = ["USTECm"]
+[trials.london_break]
+number = 61
+groups = ["majors"]
+extra_symbols = ["EURJPYm"]
+min_win_rate = 0.0
+min_positive_month_share = 0.5
+max_random_p = 0.008
+random_same_clock = true
+holdout_min_win_rate = 0.0
+[trials.gold_night]
+number = 62
+symbols = ["XAUUSDm"]
+min_win_rate = 0.0
+min_positive_month_share = 0.5
+max_random_p = 0.008
+holdout_min_win_rate = 0.0
+[trials.turn_of_month]
+number = 63
+symbols = ["US500m", "USTECm", "US30m", "DE30m", "JP225m"]
+min_win_rate = 0.0
+min_positive_month_share = 0.5
+max_random_p = 0.008
+swap_scaled_to_price = true
+holdout_min_win_rate = 0.0
+holdout_exclude = ["USTECm"]
+
+[target]
+# User goal 2026-12-26: at least 100 USD per month from 1000 USD. Read only by backtests/winrate_lab/target.py.
+capital_usd = 1000
+monthly_goal_usd = 100
+paths = 10000
+horizon_months = 12
+# Equity at or below this share of the start counts as a broken account.
+broken_equity_share = 0.5
+max_broken_probability = 0.10
+min_positive_month_share = 0.6
 
 [sessions]
 US500m = { tz = "America/New_York", open = "09:30", close = "16:00" }
