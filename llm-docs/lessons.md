@@ -142,3 +142,10 @@ Format: **Problem** -> **Cause** -> **Handling**.
 - A monthly money goal can be tested: `backtests/winrate_lab/target.py` computes the risk per trade that makes the average month equal to the goal and the chance of losing half the account at that risk. 10% per month needs a yearly return of about 1.5-2 times its yearly volatility, more than a good fund reaches. Show this before testing more entries for such a goal.
 - Random baseline for strategies that close within the day: draw random days at the same clock time (`random_same_clock`). Random hours would keep trades overnight, pay swap and wide spreads, and make the strategy look better than it is.
 - `engine.run_backtest` cannot reverse on one bar (exit first, entry on a later signal bar). A rule that decides once per month must allow entry on the following bar too, otherwise every reversal loses a month.
+
+## 2026-12-26 winrate_lab round 4: published flow effects against a goal of 1-2% per month (trials 65-67), none supported
+- Dollar around the daily fixings (Journal of Finance 2024), gotobi days in USDJPY, closing gaps between related markets. 67 variants tried, none supported.
+- Published effect sizes are an upper limit: the fixing effect was there in all six legs with the right sign, but at 9-36% of the published size (sample 1999-2019), so "twice the cost" on paper became one third of the cost. Require a published size of at least 4-5 times the cost before spending a trial.
+- Seven ideas tested today make money before cost; none reaches 1R per month even with half the cost, apart from one lucky crypto trade. The limit is the size of the effects, not the entry rule and not only the broker.
+- When counting signals before registration, print counts only. Exit reasons (stop / target reached) already tell how the trades ended.
+- A pandas `~` on a plain Python `False` gives -1 (truthy): start boolean columns as a Series. Found by a test with a symbol that has only short legs.
