@@ -244,7 +244,7 @@ Run once after the registration commit `2bcc492`. The holdout 2024-2026 was not 
 | 66 `gotobi` | 399 | 55.6% | 54.2% | 1.06 | +13.7 | +2.4 | +0.45 | 0.014 | 51% | +0.3 USD | daily t p, costs x1.5 net R, conservative swap net R, goal 1% per month |
 | 67 `pairs_revert` | 160 | 38.1% | 57.2% | 0.46 | -4.7 | -48.1 | -3.97 | 0.868 | 30% | -6.5 USD | daily t p, random p, costs x1.5 net R, conservative swap net R, positive slices, positive variants, positive symbols, goal 1% per month |
 
-- **65**: the effect exists but is too small. Recomputed straight from bar opens (no stop, no news filter, no cost), all six legs move in the published direction, at 9-36% of the published size: EURUSD +0.84 / -1.25 / +0.55 bp, GBPUSD -1.16 / +0.33, USDJPY -0.45 bp per day. The size is the same in 2017-2019 and 2020-2023. The cost is 1.6-1.7 bp per leg. Without any cost the whole rule would make +1.0R per month.
+- **65**: the effect exists but is too small. Recomputed straight from bar opens (no stop, no news filter, no cost), all six legs move in the published direction, at 12-50% of the published size: EURUSD +0.84 / -1.25 / +0.55 bp, GBPUSD -1.16 / +0.33, USDJPY -0.45 bp per day. The size is the same in 2017-2019 and 2020-2023. The cost is 1.6-1.7 bp per leg. Without any cost the whole rule would make +1.0R per month.
 - **66**: +2.1 bp before cost and 1.8 bp cost per trade; better than other days (p 0.014) but 0.03R per month is left. 1% per month would need 33% risk per trade.
 - **67**: no closing of the gap even before cost (-4.7R); worse than random entries.
 - Second P/L implementation agrees to 1e-13 in all three.
@@ -257,8 +257,9 @@ Average R per month before cost, with half the cost, and with full cost:
 | `london_break` | +1.30 | -5.26 | -11.82 |
 | `index_noise_breakout` | +1.11 | +0.11 | -0.90 |
 | `fix_reversal` | +1.02 | -0.47 | -1.96 |
+| `btc_trend` (one trade is 79% of the profit) | +0.77 | +0.74 | +0.71 |
 | `index_ibs` | +0.58 | +0.43 | +0.28 |
 | `turn_of_month` | +0.30 | +0.21 | +0.12 |
 | `gotobi` | +0.17 | +0.10 | +0.03 |
 
-At 1% risk per trade 1R is 1% of the account. No idea except the crypto trend (one lucky trade) reaches 1R per month even if the cost were halved, so a cheaper account alone would not reach the goal.
+At 1% risk per trade 1R is 1% of the account. No idea reaches 1R per month even if the cost were halved, so a cheaper account alone would not reach the goal.

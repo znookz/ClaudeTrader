@@ -145,7 +145,7 @@ Format: **Problem** -> **Cause** -> **Handling**.
 
 ## 2026-12-26 winrate_lab round 4: published flow effects against a goal of 1-2% per month (trials 65-67), none supported
 - Dollar around the daily fixings (Journal of Finance 2024), gotobi days in USDJPY, closing gaps between related markets. 67 variants tried, none supported.
-- Published effect sizes are an upper limit: the fixing effect was there in all six legs with the right sign, but at 9-36% of the published size (sample 1999-2019), so "twice the cost" on paper became one third of the cost. Require a published size of at least 4-5 times the cost before spending a trial.
-- Seven ideas tested today make money before cost; none reaches 1R per month even with half the cost, apart from one lucky crypto trade. The limit is the size of the effects, not the entry rule and not only the broker.
+- Published effect sizes are an upper limit: the fixing effect was there in all six legs with the right sign, but at 12-50% of the published size (sample 1999-2019), so "twice the cost" on paper became one third of the cost on average. Require a published size of at least 4-5 times the cost before spending a trial.
+- Many ideas tested today make money before cost; none reaches 1R per month with half the cost. The limit is the size of the effects, not the entry rule and not only the broker.
 - When counting signals before registration, print counts only. Exit reasons (stop / target reached) already tell how the trades ended.
 - A pandas `~` on a plain Python `False` gives -1 (truthy): start boolean columns as a Series. Found by a test with a symbol that has only short legs.
