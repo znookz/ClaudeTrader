@@ -104,3 +104,20 @@ Months, drawdown and USD are reported but are not criteria: one index gives abou
 **Decision (fixed)**: all hold -> **SUPPORTED** = worth a demo test, which is a separate decision of the user. Any fails -> **NOT SUPPORTED** and buying index dips is closed as an idea on historical data: no other rule, index, period or parameter is tried on this holdout.
 
 **Limit**: with about 70 trades and a spread of about 0.31R per trade (USTEC in-sample) the standard error is about 0.037R. Only an edge of roughly +0.06R per trade over random entries would be detected; a fail does not prove the edge is zero.
+
+### Result of trial 57 (opened once, 2026-12-26 05:35 UTC, registration `46f846a`): NOT SUPPORTED
+| Criterion | Value | |
+|---|---|---|
+| Trades >= 40 | 80 | pass |
+| Win rate >= 60% | 68.8% (break-even 62.4%) | pass |
+| PF >= 1.2 | 1.33 | pass |
+| Random p <= 0.05 | 0.164 (random +0.001R) | **fail** |
+| Costs x2 PF >= 1.0 | 1.07 | pass |
+| Swap 10% PF >= 1.0 | 1.29 | pass |
+| Net R without the best trade > 0 | +2.6 | pass |
+| Positive years >= 2 of 3 | 2 (2024 +0.7, 2025 +3.0, 2026 -0.4) | pass |
+
+- Net +3.3R in three years, +0.042R per trade (se 0.045), 56% of months positive. In-sample it was +0.119R: about a third was left on unseen data.
+- The index rose 66% in the period, but random long entries with the same rules, financing and holding times ended at zero, so a positive result was not automatic.
+- If the true edge is +0.04R per trade, about 580 trades (over 20 years at 27 per year) are needed to confirm it. A demo test of this rule would not answer the question in a useful time.
+- As registered, buying index dips is closed as an idea on historical data.

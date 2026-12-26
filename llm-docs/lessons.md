@@ -129,3 +129,8 @@ Format: **Problem** -> **Cause** -> **Handling**.
 - Problem: a handbook_bot gold trade (0.01 lot, opened 2026-12-24 05:00 UTC) is still open, although all bot trades should have been closed at 18:00 UTC.
 - Cause: the MT5 connection was lost at 17:14 UTC (`IPC send failed`, all three bots logged it) and the bots did not run afterwards. A time-based exit in the bot process cannot work when the PC or terminal is off; only SL/TP stored at the broker remain.
 - Handling: reported to the user, position not touched. Before shutting the PC down, close the bots' trades first; after a restart, check `positions_get()` for bot magic numbers past their deadline.
+
+## 2026-12-26 nasdaq_ibs: one look at the 2024-2026 holdout (trial 57)
+- `index_ibs` on Nasdaq-100 only, picked after trials 53 and 56, rules fixed first: 80 trades, win 68.8%, PF 1.33, +0.042R per trade (se 0.045), random p 0.164 -> NOT SUPPORTED, 7 of 8 criteria held. In-sample +0.119R shrank to about a third, as with trial 25: expect a hand-picked result to lose most of its size on unseen data. 57 variants tried, none supported.
+- Before proposing a demo test, compute how many trades would settle it: n = ((1.645 + 0.84) x sd / edge)^2. Here about 580 trades, over 20 years. A forward test that cannot finish is not evidence gathering.
+- Rehearse every code path of a one-shot script, not only the main one: the date slicing used by the holdout was first tested on a known in-sample window, where a trade straddling the cut explained a one-trade difference.
