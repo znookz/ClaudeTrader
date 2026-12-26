@@ -11,7 +11,7 @@ from tools.console import use_utf8_output
 from tools.data.config import REPO_ROOT, load_market_config
 from tools.data.fetch import connect, fetch_rates, fetch_symbol_info
 
-GROUPS = ("crosses", "majors", "others", "indices", "metals", "crypto")
+GROUPS = ("crosses", "majors", "others", "indices", "metals", "crypto", "indices_extra")
 TICK_VALUE_RETRIES = 20
 
 

@@ -1,0 +1,17 @@
+# gotobi (trial 66). Rules: spec.md. Clock times are Tokyo.
+gotobi_days = [5, 10, 15, 20, 25, 30]
+start_jst = "03:00"
+end_jst = "10:00"
+stop_atr = 1.0
+atr_period = 14
+start_shift_min = 0
+end_shift_min = 0
+sensitivity_exclude = ["start_shift_min", "end_shift_min"]
+
+[sensitivity_values]
+start_shift_min = [-60, 60]
+end_shift_min = [-30, 30]
+
+[timeframes]
+direction = "D1"
+signal = "M15"

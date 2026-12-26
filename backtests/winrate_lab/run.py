@@ -30,7 +30,7 @@ DAYS_PER_YEAR = 365
 WIDE_SPREAD_FROM, WIDE_SPREAD_TO = 1440 - 15, 120  # 16:45-19:00 นิวยอร์ก นับจาก rollover
 CONTROL = {"gold_dip": ["XAGUSDm"], "gold_night_revert": ["XAGUSDm"]}
 OVERRIDES = ("min_trades", "max_random_p", "min_win_rate", "min_positive_month_share", "holdout_min_trades", "holdout_min_win_rate")
-INJECTED = ("point", "session")  # ค่าที่ runner ใส่ตาม symbol ไม่ใช่พารามิเตอร์ของกลยุทธ์
+INJECTED = ("point", "session", "symbol")  # ค่าที่ runner ใส่ตาม symbol ไม่ใช่พารามิเตอร์ของกลยุทธ์
 
 
 def trial_symbols(cfg: dict, trial: str) -> list[str]:
@@ -51,7 +51,7 @@ class Case:
         rule = cfg["trials"][trial].get("rule", trial)  # trial ที่ใช้กติกาเดิมกับ symbol อื่น
         self.symbol, self.module = symbol, load_strategy(rule)
         info = json.loads((base / "symbol_info.json").read_text(encoding="utf-8"))
-        self.params = {**load_params(rule), "point": info["point"], "session": cfg["sessions"].get(symbol)}
+        self.params = {**load_params(rule), "point": info["point"], "session": cfg["sessions"].get(symbol), "symbol": symbol}
         tf = self.params["timeframes"]
         self.cut = pd.Timestamp(test["in_sample_end_utc"], tz="UTC")
         end = pd.Timestamp.max.tz_localize("UTC") if holdout else self.cut
@@ -162,6 +162,9 @@ def in_sample(job: tuple[str, str]) -> dict:
         if key not in INJECTED and key not in p.get("sensitivity_exclude", []) and isinstance(value, (int, float)) and not isinstance(value, bool):
             for new in vary(value, case.bt["sensitivity"]["variation_pct"]):
                 variants[f"{key}={new:g}"] = case.run(signals=case.signals({**p, key: new}))["net_r"].tolist()
+    for key, values in p.get("sensitivity_values", {}).items():
+        for new in values:
+            variants[f"{key}={new:g}"] = case.run(signals=case.signals({**p, key: new}))["net_r"].tolist()
     return {
         "trial": trial, "symbol": symbol, "hash": params_hash({k: v for k, v in p.items() if k not in INJECTED}),
         "first": case.bars["time"].iloc[0], "last": case.bars["time"].iloc[-1], "skipped_tight": trades.attrs["skipped_too_tight"],

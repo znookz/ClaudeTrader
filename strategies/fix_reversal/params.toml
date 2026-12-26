@@ -1,0 +1,50 @@
+# fix_reversal (trial 65). Rules: spec.md. side 1 = buy the pair, -1 = sell it.
+stop_atr = 1.0
+atr_period = 14
+start_shift_min = 0
+end_shift_min = 0
+# Random entries for the comparison start in this window: the longest leg (6.25 h) then still ends before the wide spreads at 16:45.
+random_from_ny = "19:00"
+random_to_ny = "10:30"
+sensitivity_exclude = ["start_shift_min", "end_shift_min"]
+
+[sensitivity_values]
+start_shift_min = [-30, 30]
+end_shift_min = [-30, 30]
+
+[[legs.EURUSDm]]
+side = 1
+start = "10:00"
+start_tz = "Asia/Tokyo"
+end_ny = "01:45"
+[[legs.EURUSDm]]
+side = -1
+start = "02:00"
+start_tz = "America/New_York"
+end_ny = "08:15"
+[[legs.EURUSDm]]
+side = 1
+start = "11:00"
+start_tz = "America/New_York"
+end_ny = "16:00"
+
+[[legs.GBPUSDm]]
+side = -1
+start = "02:00"
+start_tz = "America/New_York"
+end_ny = "08:15"
+[[legs.GBPUSDm]]
+side = 1
+start = "11:00"
+start_tz = "America/New_York"
+end_ny = "16:00"
+
+[[legs.USDJPYm]]
+side = -1
+start = "10:00"
+start_tz = "Asia/Tokyo"
+end_ny = "01:45"
+
+[timeframes]
+direction = "D1"
+signal = "M15"

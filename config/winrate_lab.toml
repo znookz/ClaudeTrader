@@ -12,6 +12,8 @@ others = ["EURJPYm", "GBPJPYm", "EURAUDm"]
 indices = ["US500m", "USTECm", "US30m", "DE30m", "UK100m", "JP225m", "AUS200m", "HK50m"]
 metals = ["XAUUSDm", "XAGUSDm"]
 crypto = ["BTCUSDm", "ETHUSDm"]
+# Round 4 pairs only. A separate group, so that earlier trials keep their symbol lists.
+indices_extra = ["STOXX50m", "FR40m"]
 
 [test]
 # First day with real spread data for all FX/metals. Indices start later (2019-07).
@@ -34,6 +36,7 @@ others = 3
 metals = 5
 indices = 10
 crypto = 15
+indices_extra = 10
 
 [criteria]
 # Pooled over the symbols of a trial. Shared thresholds come from config/backtest.toml.
@@ -149,6 +152,46 @@ min_positive_month_share = 0.0
 max_random_p = 0.05
 swap_scaled_to_price = true
 require_positive_without_best = true
+
+# Round 4 (registered before any run): three ideas with a known reason and published timing. 0.05 / 3 = 0.017.
+# Judged by backtests/winrate_lab/round4.py with [round4], because many small trades cannot reach PF 1.2.
+[trials.fix_reversal]
+number = 65
+symbols = ["EURUSDm", "GBPUSDm", "USDJPYm"]
+[trials.gotobi]
+number = 66
+symbols = ["USDJPYm"]
+random_same_clock = true
+[trials.pairs_revert]
+number = 67
+symbols = []
+
+[pairs]
+# Trial 67. Read only by backtests/winrate_lab/pairs.py. First name / second name.
+list = [["US500m", "USTECm"], ["US500m", "US30m"], ["DE30m", "STOXX50m"], ["DE30m", "FR40m"], ["XAUUSDm", "XAGUSDm"]]
+decision_ny = "11:00"
+lookback_days = 60
+entry_z = 2.0
+stop_sd = 2.0
+max_hold_days = 20
+
+[round4]
+max_p = 0.017
+min_trades = 60
+stress_multiplier = 1.5
+min_positive_share = 0.6
+holdout_max_t_p = 0.10
+
+[round4.target]
+# User goal since 2026-12-26: 1-2% per month from 1,000 USD. The test uses the lower end.
+capital_usd = 1000
+monthly_goal_usd = 10
+paths = 10000
+horizon_months = 12
+# "Broken" = 20% of the start lost.
+broken_equity_share = 0.8
+max_broken_probability = 0.10
+min_positive_month_share = 0.6
 
 [target]
 # User goal 2026-12-26: at least 100 USD per month from 1000 USD. Read only by backtests/winrate_lab/target.py.

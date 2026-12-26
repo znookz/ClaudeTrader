@@ -194,3 +194,43 @@ Each was run once after its registration commit (`32655df`, `0ddaab2`). The hold
 - `index_noise_breakout` is a real effect before cost (+59R gross, random p 0.002) that is smaller than its cost (0.023R against 0.042R per trade).
 - `trend_multi`: EURJPY alone lost 40.8R because today's swap (-458.5 points per day) is an outlier applied to years of holding. The verdict does not depend on it: the gross result is already -4.1R and the 3% swap case has PF 0.24.
 - Check of the second P/L implementation: equal to 1e-13 except two of 9,362 `london_break` trades (0.97R together), where the low equals the stop to the last digit and rounding decides whether it is touched. The engine counts the stop, the worse case.
+
+## Round 4 (trials 65-67): ideas with a known cause, against a goal of 1-2% per month
+Registered 2026-12-26, before any return or P/L of these three was computed. The user lowered the goal to 1-2% per month (10-20 USD from 1,000 USD) and asked for new ideas, rules locked first, no bot.
+
+**How the ideas were chosen**: not by looking at charts, but by (1) a published effect with a reason why somebody keeps paying for it, (2) a published size at least 1.5 times the round-trip cost on this account, (3) enough trades to see it. Cost relative to daily range is lowest in GBPUSD, gold, EURUSD and USDJPY (2.0-2.5%).
+
+| No. | Name | Markets | Idea and source |
+|---|---|---|---|
+| 65 | `fix_reversal` | EURUSD, GBPUSD, USDJPY | the dollar rises before the daily currency fixings and falls after them, because dealers hedge a steady demand for dollars (Krohn, Mueller, Whelan, Journal of Finance 2024, data 1999-2019) |
+| 66 | `gotobi` | USDJPY | Japanese importers buy dollars at the 9:55 Tokyo fixing on the 5th, 10th, ... 30th (Bessho, Sugimoto, Suzuki 2023, data 2018-2020) |
+| 67 | `pairs_revert` | 5 pairs of related markets | the gap between two related markets that is unusually wide closes again; evidence in the literature is mixed |
+
+**Trial 65: which legs.** Published average move in bp per day (yearly figure / 251) against this account's round trip (two spreads, 2021-2023). Only legs at 1.5 times or more are traded.
+| Leg (New York time) | EURUSD (cost 1.5) | GBPUSD (1.3) | USDJPY (1.5) |
+|---|---|---|---|
+| after Tokyo fixing until 02:00, dollar falls | 2.3 -> buy | 1.3 no | 3.2 -> sell |
+| 02:00 until the ECB fixing 08:15, dollar rises | 3.5 -> sell | 2.3 -> sell | 1.0 no |
+| 11:00 (London fixing) until the close, dollar falls | 2.7 -> buy | 2.7 -> buy | wrong sign, no |
+
+CHF, AUD, NZD and CAD fail the cost limit in every window. The published data overlaps ours in 2017-2019; 2020-2023 is after it.
+
+- **Rules of 66**: buy at 03:00 Tokyo, sell at 10:00 (first bar open after the fixing), Tuesday to Friday; a payment day on a weekend moves to the Friday before; Japanese holidays are not known to the rule.
+- **Rules of 67** (`pairs.py`, `config/winrate_lab.toml [pairs]`): US500/USTEC, US500/US30, DE30/STOXX50, DE30/FR40, gold/silver, equal money on both sides. Every day at 11:00 New York z = distance of the log price ratio from its 60-day average in standard deviations. |z| >= 2 -> trade back toward the average. Exit when the average is reached, after 20 days, or when the hourly close is 2 more standard deviations against the trade. Spread, slippage and swap are charged on both sides.
+- **Dropped before any result**: Brent/WTI (round trip about 40 bp, contract rolls in the data), month-end equity hedging (80 observations cannot show it), carry (the broker pays no positive swap on any symbol), Bitcoin by hour (cost above the published size).
+- **Real spreads checked**: average tick spread at the entry and exit times on 20 days in 2026 equals the stored bar spread (EURUSD 6.9 points, GBPUSD 8.9, USDJPY 10.0). At 16:30 it was up to 1.5 times higher, so the last leg ends at 16:00 instead of 17:00.
+- **Seen before registration**: signal counts, stop widths, and for trial 67 also the mix of exit reasons (48 time, 54 stop, 41 average reached), which hints at the result. No rule was changed after that.
+
+**Changed criteria, and why**: PF >= 1.2 cannot be reached by many small trades, even with the published size (about 0.025R per trade), so the yearly steadiness is judged instead. The published size is about twice the cost, so costs x1.5 replace costs x2.
+| Criterion (all must hold, in-sample to 2023-12-31) | Limit |
+|---|---|
+| Trades | >= 60 |
+| Daily net R above zero (one-sided p, trades of one day added up) | <= 0.017 (0.05 / 3) |
+| Better than random entries (same count, side mix, holding times; trial 66: other days at the same time) | p <= 0.017 |
+| Costs x1.5, net R | > 0 |
+| Conservative swap, net R | > 0 |
+| Positive time slices, parameter variants, markets | >= 60% each |
+| **Goal**: risk per trade set so that the average month is +1%; 20% of the capital lost within 12 months in at most 10% of the paths; >= 60% of months positive; minimum lot fits | all |
+
+**Decision (fixed)**: any criterion fails -> **NOT SUPPORTED**, no leg, pair or hour is picked out, holdout stays closed. All hold -> the holdout 2024-2026 is opened once: net R > 0, daily p <= 0.10, costs x1.5 net R > 0 (index pairs without USTEC). A pass there means worth a demo test, which the user decides.
+Also reported: the chance of hitting the 10% drawdown stop of `config/risk.toml`. Trial 65 holds two positions at once, more than `max_open_positions = 1`; a pass would need a user decision about that limit.

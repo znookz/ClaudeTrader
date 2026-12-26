@@ -31,6 +31,16 @@ def broken_probability(months: list[np.ndarray], risk_usd: float, cfg: dict, see
     return float(((before + lowest[pick]).min(axis=1) <= limit).mean())
 
 
+def halt_probability(months: list[np.ndarray], risk_usd: float, cfg: dict, drawdown_pct: float, seed: int, paths: int = 2000) -> float:
+    """โอกาสที่ทุนลดจากจุดสูงสุดถึงเกณฑ์หยุดเทรดของ risk.toml ภายใน 12 เดือน"""
+    rng, hits = np.random.default_rng(seed), 0
+    for _ in range(paths):
+        r = np.concatenate([months[k] for k in rng.integers(0, len(months), cfg["horizon_months"])])
+        equity = cfg["capital_usd"] + np.cumsum(np.concatenate([[0.0], r])) * risk_usd
+        hits += bool((equity <= np.maximum.accumulate(equity) * (1 - drawdown_pct / 100)).any())
+    return round(hits / paths, 3)
+
+
 def assess(trades: pd.DataFrame, last: pd.Timestamp, cfg: dict, seed: int, limit_risk_pct: float) -> dict:
     months = month_paths(trades, last)
     monthly = np.array([m.sum() for m in months])
