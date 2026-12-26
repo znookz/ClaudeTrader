@@ -59,21 +59,37 @@ def _values(rows: list[dict], key: str) -> list[float]:
     return [v for v in (_num(x, key) for x in rows) if v is not None]
 
 
+def _group_table(head: str, key: str, rows: list[dict], cfg: dict) -> list[str]:
+    """ตารางผลแยกกลุ่มตามคอลัมน์ key เรียงจากกลุ่มที่มีไม้มากที่สุด"""
+    groups = {}
+    for x in rows:
+        groups.setdefault(x[key], []).append(x)
+    out = [f"| {head} | ไม้ | ชนะ | ผล USD | เฉลี่ย R | ไม้ที่รู้ R | |", "|" + "---|" * 7]
+    for name, group in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0])):
+        net, r = _values(group, "net_usd"), _values(group, "r")
+        se = f" ± {statistics.stdev(r) / len(r) ** 0.5:.2f}" if len(r) > 1 else ""
+        out.append(f"| {_cell(name)} | {len(group)} | {sum(v > 0 for v in net) / len(net):.0%} | {sum(net):+,.2f} | {f'{statistics.mean(r):+.2f}{se}' if r else '-'} | "
+                   f"{len(r)} | {'น้อยเกินไป' if len(r) < cfg['min_trades_per_setup'] else ''} |")
+    return out
+
+
+def render_symbols(closed: list[dict], cfg: dict) -> list[str]:
+    """ผลแยกตามตลาด · นับทุกไม้ที่ปิดแล้ว เพราะตลาดรู้ตั้งแต่เปิดไม้ ไม่ขึ้นกับเหตุผลที่จด"""
+    if not closed:
+        return []
+    out = ["", "## ผลแยกตามตลาด (ไม้ที่ปิดแล้ว)", *_group_table("ตลาด", "symbol", closed, cfg)]
+    if len({x["symbol"] for x in closed}) > 1:
+        out += ["", "ขนาดไม้ต่างกันทำให้ผล USD เทียบกันตรง ๆ ไม่ได้ ให้ดูเฉลี่ย R · ตลาดที่ดูดีอาจดีเพราะบังเอิญ"]
+    return out
+
+
 def render_setups(closed: list[dict], cfg: dict) -> list[str]:
     """ผลแยกตามท่า · นับเฉพาะไม้ที่จดเหตุผลก่อนปิด เพราะเหตุผลที่จดหลังรู้ผลแล้วเอนเอียง"""
     on_time = [x for x in closed if x["note_timing"] == ON_TIME]
     late, missing = sum(x["note_timing"] == LATE for x in closed), sum(not x["setup"] for x in closed)
     out = ["", "## ผลแยกตามท่า (ไม้ที่ปิดแล้ว)"]
     if on_time:
-        out += ["| ท่า | ไม้ | ชนะ | ผล USD | เฉลี่ย R | ไม้ที่รู้ R | |", "|" + "---|" * 7]
-        groups = {}
-        for x in on_time:
-            groups.setdefault(x["setup"], []).append(x)
-        for name, rows in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0])):
-            net, r = _values(rows, "net_usd"), _values(rows, "r")
-            se = f" ± {statistics.stdev(r) / len(r) ** 0.5:.2f}" if len(r) > 1 else ""
-            out.append(f"| {_cell(name)} | {len(rows)} | {sum(v > 0 for v in net) / len(net):.0%} | {sum(net):+,.2f} | {f'{statistics.mean(r):+.2f}{se}' if r else '-'} | "
-                       f"{len(r)} | {'น้อยเกินไป' if len(r) < cfg['min_trades_per_setup'] else ''} |")
+        out += _group_table("ท่า", "setup", on_time, cfg)
         out += ["", "ดูหลายท่าพร้อมกัน บางท่าจะดูดีเพราะบังเอิญ ใช้เป็นเบาะแส ไม่ใช่ข้อสรุป"]
     else:
         out.append("- ยังไม่มีไม้ที่จดเหตุผลไว้ก่อนปิด")
@@ -114,6 +130,7 @@ def render(rows: list[dict], alerts: list[str], limits: dict, cfg: dict, tz: str
                 f"- รวมทุกไม้ที่เปิดพร้อมกัน: สูงสุด {max(total):.2f}% (เพดาน {total_limit:g}%)"]
     if len(risk) < len(rows):
         out.append(f"- ไม่รู้ความเสี่ยง {len(rows) - len(risk)} ไม้ (ยอดรวมจริงอาจสูงกว่านี้)")
+    out += render_symbols(closed, cfg)
     out += render_setups(closed, cfg)
     recent = rows[-cfg["recent_trades"]:][::-1]
     out += ["", f"## {len(recent)} ไม้ล่าสุด (เวลา {tz})", "| เปิด | ไม้ | เข้า | SL ตอนเข้า | ออก | เสี่ยง % | เสี่ยงรวม % | ผล USD | R | ปิดเพราะ | ท่า | จด |", "|" + "---|" * 12]

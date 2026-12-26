@@ -51,10 +51,10 @@ class FakeMT5:
     def last_error(self):
         return (-1, "x")
 
-    def deal(self, pid, t, entry, kind, lots, price, profit=0.0, magic=0, reason=0, commission=0.0):
+    def deal(self, pid, t, entry, kind, lots, price, profit=0.0, magic=0, reason=0, commission=0.0, symbol="XAUUSDm"):
         n = len(self.deals) + 1
         self.deals.append(NS(ticket=n, order=1000 + n, time=T0 + t, time_msc=(T0 + t) * 1000, position_id=pid, entry=entry, type=kind, volume=lots,
-                             price=price, profit=profit, commission=commission, swap=0.0, fee=0.0, magic=magic, reason=reason, symbol="XAUUSDm"))
+                             price=price, profit=profit, commission=commission, swap=0.0, fee=0.0, magic=magic, reason=reason, symbol=symbol))
         return 1000 + n
 
     def open(self, pid, t, kind, lots, price, sl, **kw):
@@ -211,6 +211,36 @@ class JournalTest(JournalCase):
         text, _ = j.refresh(j.positions())
         for part in ("10.00 ⚠", "-1.00R", "1/1 ไม้", "โดน SL", "ยังสรุปฝีมือไม่ได้"):
             self.assertIn(part, text)
+
+    def symbol_section(self, *trades):
+        """trades = (ตลาด, SL, ผล USD หรือ None ถ้ายังเปิดอยู่) · เข้าที่ 3600 ขนาด 0.01 lot"""
+        for pid, (symbol, sl, profit) in enumerate(trades, 1):
+            self.mt5.open(pid, pid * 100, 0, 0.01, 3600.0, sl, symbol=symbol)
+            if profit is not None:
+                self.mt5.deal(pid, pid * 100 + 50, 1, 1, 0.01, 3600.0 + profit, profit=profit, symbol=symbol)
+        j = self.journal()
+        text, _ = j.refresh(j.positions())
+        return text.partition("## ผลแยกตามตลาด")[2].partition("\n## ")[0]
+
+    def test_symbol_table_adds_up_each_market(self):
+        text = self.symbol_section(("EURUSDm", 3590.0, 5.0), ("XAUUSDm", 3590.0, 20.0), ("XAUUSDm", 3590.0, -10.0), ("XAUUSDm", 0.0, -4.0), ("EURUSDm", 3590.0, None))
+        rows = [line for line in text.splitlines() if "USDm" in line]
+        self.assertEqual(rows, [  # ไม้มากอยู่บน · ไม้ที่ไม่รู้ SL นับใน USD แต่ไม่นับใน R · ไม้ที่ยังเปิดอยู่ไม่นับ
+            "| XAUUSDm | 3 | 33% | +6.00 | +0.50 ± 1.50 | 2 | น้อยเกินไป |",
+            "| EURUSDm | 1 | 100% | +5.00 | +0.50 | 1 | น้อยเกินไป |"])
+        self.assertIn("เทียบกันตรง ๆ ไม่ได้", text)
+
+    def test_symbol_table_without_known_risk_or_other_markets(self):
+        text = self.symbol_section(("XAUUSDm", 0.0, 7.0))
+        self.assertIn("| XAUUSDm | 1 | 100% | +7.00 | - | 0 | น้อยเกินไป |", text)
+        self.assertNotIn("เทียบกันตรง ๆ ไม่ได้", text)
+
+    def test_symbol_mark_goes_away_with_enough_trades(self):
+        self.cfg["summary"]["min_trades_per_setup"] = 2
+        self.assertIn("| 2 |  |", self.symbol_section(("XAUUSDm", 3590.0, 7.0), ("XAUUSDm", 3590.0, 3.0)))
+
+    def test_no_symbol_table_before_the_first_close(self):
+        self.assertEqual(self.symbol_section(("XAUUSDm", 3590.0, None)), "")
 
     def test_limits_come_from_risk_toml(self):
         _, limits = app.load_config()
