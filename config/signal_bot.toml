@@ -1,0 +1,53 @@
+# config ของ signal_bot: ทำตามสัญญาณของอินดิเคเตอร์ CT_Signal เปิดทีละ 3 ไม้ (TP1 TP2 TP3) · demo เท่านั้น
+# ผู้ใช้สั่ง 2026-12-28 · [signal] และระยะ SL/TP ต้องตรงกับค่าบนกราฟ (แก้ค่าบนกราฟอย่างเดียว บอทไม่เปลี่ยนตาม)
+
+[run]
+symbol = "XAUUSDm"
+timeframe = "M1"
+magic = 20261228
+comment_prefix = "CTS"
+poll_seconds = 1
+# แท่งใหม่เปิดมานานกว่านี้แล้ว = ไม่เข้า
+max_entry_delay_seconds = 20
+
+[signal]
+rsi_period = 12
+rsi_upper = 65.0
+rsi_lower = 35.0
+use_volume = true
+volume_level = 1.0
+volume_bars = 10
+# จำนวนแท่งย้อนหลังที่ใช้ไล่สัญญาณ (เท่ากับ InpStatBars ของอินดิเคเตอร์)
+history_bars = 50000
+
+[orders]
+# ระยะเป็นดอลลาร์จากราคาเข้าของสัญญาณ · เป้าหนึ่งค่า = หนึ่งไม้
+sl = 10.0
+targets = [5.0, 10.0, 20.0]
+lot = 0.01
+# ราคาตอนส่งห่างจากราคาของสัญญาณเกินนี้ (ดอลลาร์) = ไม่เข้า
+max_entry_gap = 1.5
+deviation_points = 200
+filling_modes = ["IOC", "FOK", "RETURN"]
+
+[risk]
+# บอทนี้ไม่ผ่าน risk-manager (config/risk.toml ให้เปิดได้ครั้งละ 1 ไม้) จึงส่งออเดอร์ไม่ได้จนกว่าผู้ใช้อนุมัติ
+# ผู้ใช้เท่านั้นที่เปลี่ยนเป็น true ได้
+approved_by_user = false
+# ขาดทุนของบอทนี้ในวันเดียว (ปิดแล้ว + ลอย) ถึง % นี้ของยอดต้นวัน = ปิดทุกไม้ของบอทและหยุดถึงวันใหม่ (UTC)
+# 2 = ค่าเดียวกับ max_daily_loss_pct ใน config/risk.toml
+daily_loss_limit_pct = 2.0
+max_spread = 0.50
+# เวลา UTC: เข้าได้ถึง last_entry และปิดทุกไม้ตอน flat
+last_entry_utc = "20:30"
+flat_utc = "20:45"
+
+[replay]
+# สมมติฐานต้นทุน: Spread จากแท่ง + slippage ต่อฝั่ง (ดอลลาร์)
+slippage = 0.10
+bars = 300000
+
+[files]
+runtime_dir = "journal/signal_bot"
+# สร้างไฟล์ชื่อนี้ใน runtime_dir = หยุดเปิดออเดอร์ใหม่
+stop_file = "STOP"

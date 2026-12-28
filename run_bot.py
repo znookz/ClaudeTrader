@@ -13,6 +13,7 @@ BOTS = [
     ("บอทหลัก (กลยุทธ์ใน config/execution.toml)", ["tools.execution.bot", "--send-orders"]),
     ("handbook_bot (ตามตำรา · โหมดตาม config/handbook_bot.toml)", ["handbook_bot.runner"]),
     ("lab_bot (ทดลอง M1)", ["lab_bot", "--send-orders"]),
+    ("signal_bot (ตาม CT_Signal · 3 ไม้ TP1 TP2 TP3)", ["signal_bot", "--send-orders"]),
 ]
 # ไม่ใช่บอทเทรด: อ่าน MT5 อย่างเดียว · "เปิดบอททั้งหมด" ไม่รวมตัวนี้
 JOURNAL = ("สมุดบันทึกไม้ที่เทรดเอง (อ่านอย่างเดียว + เตือนความเสี่ยง)", ["tools.manual_journal", "--watch"])
@@ -77,16 +78,17 @@ def main() -> None:
     if not PYTHON.exists():
         print(f"ไม่พบ {PYTHON}")
         return
-    menu = {"1": lambda: start(list(range(len(BOTS)))), "2": lambda: start([0]), "3": lambda: start([1]),
-            "4": lambda: start([2]), "5": status, "6": stop, "7": lambda: start([len(BOTS)])}
+    after = len(BOTS) + 2  # เลขเมนูถัดจากบอทตัวสุดท้าย
+    menu = {"1": lambda: start(list(range(len(BOTS)))), **{str(i + 2): lambda i=i: start([i]) for i in range(len(BOTS))},
+            str(after): status, str(after + 1): stop, str(after + 2): lambda: start([len(BOTS)])}
     while True:
         print("\n===== ClaudeTrader (demo) =====")
         print("1) เปิดบอททั้งหมด")
         for n, (name, _) in enumerate(BOTS, start=2):
             print(f"{n}) เปิดเฉพาะ {name}")
-        print("5) ดูสถานะ")
-        print("6) ปิดบอททั้งหมด (รวมสมุดบันทึก)")
-        print(f"7) เปิด{JOURNAL[0]}")
+        print(f"{after}) ดูสถานะ")
+        print(f"{after + 1}) ปิดบอททั้งหมด (รวมสมุดบันทึก)")
+        print(f"{after + 2}) เปิด{JOURNAL[0]}")
         print("0) ออกจากเมนู (บอทยังรันต่อ)")
         choice = input("เลือก: ").strip()
         if choice == "0":
