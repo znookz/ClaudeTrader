@@ -1,0 +1,501 @@
+//+------------------------------------------------------------------+
+//| CT_Signal.mq5 - BUY / SELL signals with SL, TP1-3 and hit rates  |
+//| Signal: RSI closes above the upper level = BUY, below the lower  |
+//| level = SELL, with optional volume, MACD and Heikin Ashi filters.|
+//| Only closed bars are used and a signal never moves (no repaint). |
+//| One trade at a time: it ends at TP3 or at the original SL.       |
+//| Entry = open of the next bar, spread included, slippage not.     |
+//| SL and TP inside the same bar count as SL.                       |
+//| Display only, it never sends orders. The hit rates describe the  |
+//| past; the "break-even" column is what each target needs.         |
+//+------------------------------------------------------------------+
+#property indicator_chart_window
+#property indicator_buffers 2
+#property indicator_plots   2
+
+#property indicator_label1  "BUY"
+#property indicator_type1   DRAW_ARROW
+#property indicator_color1  clrLime
+#property indicator_width1  2
+
+#property indicator_label2  "SELL"
+#property indicator_type2   DRAW_ARROW
+#property indicator_color2  clrRed
+#property indicator_width2  2
+
+#include <Canvas\Canvas.mqh>
+
+input group "RSI signal"
+input int    InpRsiPeriod = 12;     // RSI period
+input double InpRsiUpper  = 65;     // BUY when RSI closes above
+input double InpRsiLower  = 35;     // SELL when RSI closes below
+input group "Volume filter"
+input bool   InpUseVolume = true;   // Use volume filter
+input double InpVolLevel  = 1.0;    // Volume above average x
+input int    InpVolBars   = 10;     // Bars in the average
+input group "MACD filter"
+input bool   InpUseMacd   = false;  // Use MACD filter
+input int    InpMacdFast  = 12;     // Fast period
+input int    InpMacdSlow  = 26;     // Slow period
+input int    InpMacdSig   = 9;      // Signal period
+input group "Heikin Ashi filter"
+input bool   InpUseHA     = false;  // Use Heikin Ashi filter
+input int    InpHaBars    = 3;      // Bars of the same colour
+input double InpHaShadow  = 0.1;    // Largest opposite shadow / range
+input group "SL / TP (price distance, gold = USD)"
+input double InpSL        = 10.0;   // SL
+input double InpTP1       = 5.0;    // TP1
+input double InpTP2       = 10.0;   // TP2
+input double InpTP3       = 20.0;   // TP3
+input group "Display"
+input int    InpStatBars  = 50000;  // Bars in the statistics (0 = all)
+input int    InpMarks     = 15;     // Trades with TP / SL marks
+input bool   InpShowPanel = true;   // Show statistics panel
+input bool   InpFitBox    = true;   // Scale the chart to show SL and TP3
+input bool   InpAlert     = false;  // Popup alert on a new signal
+
+#define PREFIX  "CT_Signal_"
+#define PANEL_W 500
+#define PANEL_H 156
+#define TAG_W   84
+#define TAG_H   32
+#define WARMUP  300
+
+struct Trade
+  {
+   int               side;          // 1 = buy, -1 = sell
+   datetime          signal_time;   // closed bar that gave the signal
+   double            signal_price;  // its low (buy) or high (sell)
+   datetime          opened;
+   double            entry, sl, cost;
+   double            tp[3];
+   int               hits;          // targets reached
+   datetime          hit_time[3];
+   bool              active, stopped;
+   datetime          closed;
+  };
+
+double   BuyBuffer[], SellBuffer[];
+Trade    trades[];
+int      n_trades, done, stats_from;
+datetime stats_start;
+datetime box_right;
+double   fit_top, fit_bottom;
+// running indicator values, updated once per closed bar
+double   avg_up, avg_down, rsi, rsi_prev;
+double   ema_fast, ema_slow, ema_sig;
+double   ha_open, ha_close;
+int      ha_up, ha_down;
+CCanvas  panel, tags[5];
+
+color    ClrSL = C'239,68,68', ClrEntry = C'14,165,233', ClrBuy = C'34,197,94', ClrSell = C'244,63,94';
+color    ClrTP[3] = {C'16,185,129', C'59,130,246', C'217,119,6'};
+
+int OnInit()
+  {
+   if(InpRsiPeriod < 1 || InpRsiLower >= InpRsiUpper || InpVolBars < 1 || InpHaBars < 1 ||
+      InpMacdFast < 1 || InpMacdSlow <= InpMacdFast || InpMacdSig < 1 ||
+      InpSL <= 0 || InpTP1 <= 0 || InpTP2 <= InpTP1 || InpTP3 <= InpTP2)
+      return(INIT_PARAMETERS_INCORRECT);
+
+   SetIndexBuffer(0, BuyBuffer, INDICATOR_DATA);
+   SetIndexBuffer(1, SellBuffer, INDICATOR_DATA);
+   PlotIndexSetInteger(0, PLOT_ARROW, 233);
+   PlotIndexSetInteger(1, PLOT_ARROW, 234);
+   PlotIndexSetInteger(0, PLOT_ARROW_SHIFT, 26);
+   PlotIndexSetInteger(1, PLOT_ARROW_SHIFT, -26);
+   PlotIndexSetDouble(0, PLOT_EMPTY_VALUE, EMPTY_VALUE);
+   PlotIndexSetDouble(1, PLOT_EMPTY_VALUE, EMPTY_VALUE);
+   IndicatorSetString(INDICATOR_SHORTNAME, "CT Signal");
+   done = -1;
+   n_trades = 0;
+   fit_top = fit_bottom = 0.0;
+   return(INIT_SUCCEEDED);
+  }
+
+void OnDeinit(const int reason)
+  {
+   panel.Destroy();
+   for(int k = 0; k < 5; k++)
+      tags[k].Destroy();
+   ObjectsDeleteAll(0, PREFIX);
+   if(InpFitBox)
+      ChartSetInteger(0, CHART_SCALEFIX, false);
+   ChartRedraw();
+  }
+
+//--- MT5 scales the chart to the bars only, so the box could be cut off
+void FitScale()
+  {
+   if(!InpFitBox)
+      return;
+   int first = (int)ChartGetInteger(0, CHART_FIRST_VISIBLE_BAR);
+   int start = (int)MathMax(0, first - ChartGetInteger(0, CHART_WIDTH_IN_BARS) + 1);
+   int hi = iHighest(_Symbol, _Period, MODE_HIGH, first - start + 1, start);
+   int lo = iLowest(_Symbol, _Period, MODE_LOW, first - start + 1, start);
+   if(hi < 0 || lo < 0)
+      return;
+   double top = iHigh(_Symbol, _Period, hi), bottom = iLow(_Symbol, _Period, lo);
+   if(n_trades > 0)
+     {
+      Trade t = trades[n_trades - 1];
+      if(t.opened <= iTime(_Symbol, _Period, start) && box_right >= iTime(_Symbol, _Period, first))
+        {
+         top = MathMax(top, MathMax(t.sl, t.tp[2]));
+         bottom = MathMin(bottom, MathMin(t.sl, t.tp[2]));
+        }
+     }
+   double pad = 0.06 * (top - bottom);
+   top += pad;
+   bottom -= pad;
+   if(top <= bottom || (top == fit_top && bottom == fit_bottom))
+      return;                                             // nothing new: keep a scale set by hand
+   fit_top = top;
+   fit_bottom = bottom;
+   ChartSetInteger(0, CHART_SCALEFIX, true);
+   ChartSetDouble(0, CHART_FIXED_MAX, top);
+   ChartSetDouble(0, CHART_FIXED_MIN, bottom);
+   ChartRedraw();
+  }
+
+void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
+  {
+   if(id == CHARTEVENT_CHART_CHANGE)
+      FitScale();
+  }
+
+//--- one closed bar: RSI (Wilder), MACD, Heikin Ashi
+void UpdateValues(const int i, const double &open[], const double &high[], const double &low[], const double &close[])
+  {
+   double ha_c = (open[i] + high[i] + low[i] + close[i]) / 4.0;
+   if(i == 0)
+     {
+      avg_up = avg_down = 0.0;
+      rsi = rsi_prev = 50.0;
+      ema_fast = ema_slow = close[0];
+      ema_sig = 0.0;
+      ha_open = (open[0] + close[0]) / 2.0;
+      ha_close = ha_c;
+      ha_up = ha_down = 0;
+      return;
+     }
+
+   double change = close[i] - close[i - 1];
+   avg_up   += (MathMax(change, 0.0) - avg_up) / InpRsiPeriod;
+   avg_down += (MathMax(-change, 0.0) - avg_down) / InpRsiPeriod;
+   rsi_prev = rsi;
+   rsi = (avg_up + avg_down > 0.0) ? 100.0 * avg_up / (avg_up + avg_down) : 50.0;
+
+   ema_fast += (close[i] - ema_fast) * 2.0 / (InpMacdFast + 1);
+   ema_slow += (close[i] - ema_slow) * 2.0 / (InpMacdSlow + 1);
+   ema_sig  += (ema_fast - ema_slow - ema_sig) * 2.0 / (InpMacdSig + 1);
+
+   ha_open = (ha_open + ha_close) / 2.0;
+   ha_close = ha_c;
+   double hi = MathMax(high[i], MathMax(ha_open, ha_close));
+   double lo = MathMin(low[i], MathMin(ha_open, ha_close));
+   double limit = InpHaShadow * (hi - lo);
+   ha_up   = (ha_close > ha_open && ha_open - lo <= limit) ? ha_up + 1 : 0;
+   ha_down = (ha_close < ha_open && hi - ha_open <= limit) ? ha_down + 1 : 0;
+  }
+
+int SignalAt(const int i, const long &tick_volume[])
+  {
+   int side = 0;
+   if(rsi > InpRsiUpper && rsi_prev <= InpRsiUpper)
+      side = 1;
+   if(rsi < InpRsiLower && rsi_prev >= InpRsiLower)
+      side = -1;
+   if(side == 0)
+      return(0);
+   if(InpUseVolume)
+     {
+      double sum = 0.0;
+      for(int j = i - InpVolBars; j < i; j++)
+         sum += (double)tick_volume[j];
+      if((double)tick_volume[i] <= InpVolLevel * sum / InpVolBars)
+         return(0);
+     }
+   if(InpUseMacd && side * (ema_fast - ema_slow - ema_sig) <= 0.0)
+      return(0);
+   if(InpUseHA && (side > 0 ? ha_up : ha_down) < InpHaBars)
+      return(0);
+   return(side);
+  }
+
+void OpenTrade(const int side, const datetime signal_time, const double signal_price,
+               const datetime when, const double bid, const double cost)
+  {
+   if(ArraySize(trades) <= n_trades)
+      ArrayResize(trades, n_trades + 1, 1000);
+   Trade t;
+   ZeroMemory(t);
+   t.side = side;
+   t.signal_time = signal_time;
+   t.signal_price = signal_price;
+   t.opened = when;
+   t.cost = cost;
+   t.entry = (side > 0) ? bid + cost : bid;
+   t.sl = t.entry - side * InpSL;
+   t.tp[0] = t.entry + side * InpTP1;
+   t.tp[1] = t.entry + side * InpTP2;
+   t.tp[2] = t.entry + side * InpTP3;
+   t.active = true;
+   trades[n_trades++] = t;
+  }
+
+//--- bars are bid prices: a buy closes at the bid, a sell at the ask (bid + spread)
+void CheckExit(Trade &t, const datetime when, const double high, const double low)
+  {
+   double worst = (t.side > 0) ? low : high + t.cost;
+   double best  = (t.side > 0) ? high : low + t.cost;
+   if(t.side * (worst - t.sl) <= 0.0)
+     {
+      t.active = false;
+      t.stopped = true;
+      t.closed = when;
+      return;
+     }
+   while(t.hits < 3 && t.side * (best - t.tp[t.hits]) >= 0.0)
+      t.hit_time[t.hits++] = when;
+   if(t.hits == 3)
+     {
+      t.active = false;
+      t.closed = when;
+     }
+  }
+
+int OnCalculate(const int rates_total,
+                const int prev_calculated,
+                const datetime &time[],
+                const double &open[],
+                const double &high[],
+                const double &low[],
+                const double &close[],
+                const long &tick_volume[],
+                const long &volume[],
+                const int &spread[])
+  {
+   int last = rates_total - 2;                            // newest closed bar
+   if(last <= WARMUP + InpVolBars)
+      return(0);
+   bool full = (prev_calculated <= 0 || last < done);
+   if(!full && last == done)
+     {
+      FitScale();                                         // price may leave the fixed scale inside a bar
+      return(rates_total);
+     }
+   if(full)
+     {
+      done = -1;
+      n_trades = 0;
+      stats_from = MathMax(WARMUP + InpVolBars, (InpStatBars > 0) ? last - InpStatBars : 0);
+      stats_start = time[stats_from];
+     }
+
+   int before = n_trades;
+   for(int i = done + 1; i <= last; i++)
+     {
+      BuyBuffer[i] = EMPTY_VALUE;
+      SellBuffer[i] = EMPTY_VALUE;
+      UpdateValues(i, open, high, low, close);
+      if(i < stats_from)
+         continue;
+      if(n_trades > 0 && trades[n_trades - 1].active && time[i] >= trades[n_trades - 1].opened)
+         CheckExit(trades[n_trades - 1], time[i], high[i], low[i]);
+      if(n_trades > 0 && trades[n_trades - 1].active)
+         continue;
+      int side = SignalAt(i, tick_volume);
+      if(side == 0)
+         continue;
+      OpenTrade(side, time[i], (side > 0) ? low[i] : high[i], time[i + 1], open[i + 1], spread[i] * _Point);
+      if(side > 0)
+         BuyBuffer[i] = low[i];
+      else
+         SellBuffer[i] = high[i];
+     }
+   done = last;
+   BuyBuffer[rates_total - 1] = EMPTY_VALUE;
+   SellBuffer[rates_total - 1] = EMPTY_VALUE;
+
+   DrawMarks();
+   DrawBox(time[rates_total - 1]);
+   if(InpShowPanel)
+      DrawPanel(full);
+   FitScale();
+   ChartRedraw();
+
+   if(InpAlert && !full && n_trades > before)
+     {
+      Trade t = trades[n_trades - 1];
+      Alert(_Symbol, " ", StringSubstr(EnumToString(_Period), 7), (t.side > 0) ? " BUY " : " SELL ",
+            DoubleToString(t.entry, _Digits), "  SL ", DoubleToString(t.sl, _Digits),
+            "  TP1 ", DoubleToString(t.tp[0], _Digits));
+     }
+   return(rates_total);
+  }
+
+void Mark(const string name, const datetime when, const double price, const string text, const color clr, const int anchor)
+  {
+   string obj = PREFIX + "m_" + name;
+   ObjectCreate(0, obj, OBJ_TEXT, 0, when, price);
+   ObjectSetString(0, obj, OBJPROP_TEXT, text);
+   ObjectSetString(0, obj, OBJPROP_FONT, "Tahoma Bold");
+   ObjectSetInteger(0, obj, OBJPROP_FONTSIZE, 8);
+   ObjectSetInteger(0, obj, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, obj, OBJPROP_ANCHOR, anchor);
+   ObjectSetInteger(0, obj, OBJPROP_SELECTABLE, false);
+  }
+
+void DrawMarks()
+  {
+   ObjectsDeleteAll(0, PREFIX + "m_");
+   for(int k = MathMax(0, n_trades - InpMarks); k < n_trades; k++)
+     {
+      Trade t = trades[k];
+      int far_side = (t.side > 0) ? ANCHOR_LOWER : ANCHOR_UPPER;
+      Mark((string)k + "_side", t.signal_time, t.signal_price, (t.side > 0) ? "BUY" : "SELL",
+           (t.side > 0) ? ClrBuy : ClrSell, (t.side > 0) ? ANCHOR_UPPER : ANCHOR_LOWER);
+      for(int h = 0; h < t.hits; h++)
+         Mark((string)k + "_tp" + (string)h, t.hit_time[h], t.tp[h], "TP" + (string)(h + 1), ClrTP[h], far_side);
+      if(t.stopped)
+         Mark((string)k + "_sl", t.closed, t.sl, "SL", ClrSL, (t.side > 0) ? ANCHOR_UPPER : ANCHOR_LOWER);
+     }
+  }
+
+void Zone(const string name, const datetime t1, const datetime t2, const double p1, const double p2, const color clr)
+  {
+   string obj = PREFIX + "z_" + name;
+   ObjectCreate(0, obj, OBJ_RECTANGLE, 0, t1, p1, t2, p2);
+   ObjectSetInteger(0, obj, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, obj, OBJPROP_FILL, true);
+   ObjectSetInteger(0, obj, OBJPROP_BACK, true);
+   ObjectSetInteger(0, obj, OBJPROP_SELECTABLE, false);
+  }
+
+void Level(const int k, const string name, const datetime t1, const datetime t2, const double price, const color clr)
+  {
+   string line = PREFIX + "z_line" + (string)k;
+   ObjectCreate(0, line, OBJ_TREND, 0, t1, price, t2, price);
+   ObjectSetInteger(0, line, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, line, OBJPROP_STYLE, (k == 0) ? STYLE_SOLID : STYLE_DASH);
+   ObjectSetInteger(0, line, OBJPROP_RAY_RIGHT, false);
+   ObjectSetInteger(0, line, OBJPROP_SELECTABLE, false);
+
+   string tag = PREFIX + "tag" + (string)k;
+   if(ObjectFind(0, tag) < 0)
+     {
+      tags[k].Destroy();
+      tags[k].CreateBitmap(0, 0, tag, t2, price, TAG_W, TAG_H, COLOR_FORMAT_ARGB_NORMALIZE);
+      ObjectSetInteger(0, tag, OBJPROP_ANCHOR, ANCHOR_LEFT);
+      ObjectSetInteger(0, tag, OBJPROP_SELECTABLE, false);
+     }
+   ObjectMove(0, tag, 0, t2, price);
+   uint back = ColorToARGB(clr), white = ColorToARGB(clrWhite);
+   tags[k].Erase(0);
+   tags[k].FillTriangle(0, TAG_H / 2, 8, TAG_H / 2 - 7, 8, TAG_H / 2 + 7, back);
+   tags[k].FillRectangle(8, 0, TAG_W - 1, TAG_H - 1, back);
+   tags[k].FontSet("Tahoma", -80, FW_BOLD);
+   tags[k].TextOut(8 + (TAG_W - 8) / 2, 2, name, white, TA_CENTER | TA_TOP);
+   tags[k].TextOut(8 + (TAG_W - 8) / 2, 16, DoubleToString(price, _Digits), white, TA_CENTER | TA_TOP);
+   tags[k].Update(false);
+  }
+
+//--- box of the newest trade (open or finished)
+void DrawBox(const datetime now)
+  {
+   ObjectsDeleteAll(0, PREFIX + "z_");
+   if(n_trades == 0)
+      return;
+   Trade t = trades[n_trades - 1];
+   int bar = PeriodSeconds();
+   datetime right = MathMax(t.active ? now + 6 * bar : t.closed, t.opened + 20 * bar);
+   box_right = right;
+   Zone("sl", t.opened, right, t.entry, t.sl, C'60,22,28');
+   Zone("tp1", t.opened, right, t.entry, t.tp[0], C'12,52,38');
+   Zone("tp2", t.opened, right, t.tp[0], t.tp[1], C'18,34,72');
+   Zone("tp3", t.opened, right, t.tp[1], t.tp[2], C'62,40,12');
+   Level(0, (t.side > 0) ? "BUY" : "SELL", t.opened, right, t.entry, ClrEntry);
+   Level(1, "SL", t.opened, right, t.sl, ClrSL);
+   for(int k = 0; k < 3; k++)
+      Level(k + 2, "TP" + (string)(k + 1), t.opened, right, t.tp[k], ClrTP[k]);
+  }
+
+void Cell(const int x, const int y, const string text, const color clr, const uint align = TA_RIGHT)
+  {
+   panel.TextOut(x, y, text, ColorToARGB(clr), align | TA_VCENTER);
+  }
+
+void DrawPanel(const bool full)
+  {
+   int total = 0, hit[3] = {0, 0, 0}, stopped = 0;        // stopped = SL before TP1
+   for(int k = 0; k < n_trades; k++)
+     {
+      if(trades[k].active)
+         continue;
+      total++;
+      for(int h = 0; h < trades[k].hits; h++)
+         hit[h]++;
+      if(trades[k].hits == 0)
+         stopped++;
+     }
+   if(full)
+      PrintFormat("CT Signal %s %s: from %s, finished %d, TP1 %d, TP2 %d, TP3 %d, SL before TP1 %d",
+                  _Symbol, StringSubstr(EnumToString(_Period), 7), TimeToString(stats_start), total, hit[0], hit[1], hit[2], stopped);
+
+   string obj = PREFIX + "panel";
+   if(ObjectFind(0, obj) < 0)
+     {
+      panel.Destroy();
+      panel.CreateBitmapLabel(0, 0, obj, 0, 0, PANEL_W, PANEL_H, COLOR_FORMAT_ARGB_NORMALIZE);
+      ObjectSetInteger(0, obj, OBJPROP_CORNER, CORNER_LEFT_LOWER);
+      ObjectSetInteger(0, obj, OBJPROP_ANCHOR, ANCHOR_LEFT_LOWER);
+      ObjectSetInteger(0, obj, OBJPROP_XDISTANCE, 8);
+      ObjectSetInteger(0, obj, OBJPROP_YDISTANCE, 8);
+      ObjectSetInteger(0, obj, OBJPROP_SELECTABLE, false);
+     }
+   uint border = ColorToARGB(C'71,85,105');
+   panel.Erase(ColorToARGB(C'15,20,30'));
+   panel.FillRectangle(0, 0, 112, 30, ColorToARGB(C'67,56,202'));
+   panel.Rectangle(0, 0, PANEL_W - 1, PANEL_H - 1, border);
+   panel.LineVertical(112, 0, PANEL_H - 1, border);
+
+   panel.FontSet("Tahoma", -100, FW_BOLD);
+   Cell(56, 15, "CT SIGNAL", clrWhite, TA_CENTER);
+   Cell(56, 58, (string)total + " ไม้", clrWhite, TA_CENTER);
+   panel.FontSet("Tahoma", -80);
+   Cell(56, 84, "ตั้งแต่ " + TimeToString(stats_start, TIME_DATE), clrSilver, TA_CENTER);
+   Cell(56, 108, "รวม Spread แล้ว", clrSilver, TA_CENTER);
+   Cell(56, 126, "ผลในอดีตเท่านั้น", clrSilver, TA_CENTER);
+
+   Cell(206, 15, "ถึงเป้า", clrSilver);
+   Cell(360, 15, "ชนะ", clrSilver);
+   Cell(420, 15, "ต้องเกิน", clrSilver);
+   Cell(490, 15, "เฉลี่ย $", clrSilver);
+
+   panel.FontSet("Tahoma", -90, FW_BOLD);
+   double target[3];
+   target[0] = InpTP1;
+   target[1] = InpTP2;
+   target[2] = InpTP3;
+   for(int k = 0; k < 4; k++)
+     {
+      int y = 30 + k * 31, mid = y + 15;
+      int count = (k < 3) ? hit[k] : stopped;
+      color clr = (k < 3) ? ClrTP[k] : ClrSL;
+      double share = (total > 0) ? (double)count / total : 0.0;
+      panel.LineHorizontal(112, PANEL_W - 1, y, border);
+      Cell(124, mid, (k < 3) ? "TP" + (string)(k + 1) : "SL", clr, TA_LEFT);
+      Cell(206, mid, (string)count, clrWhite);
+      panel.FillRectangle(218, mid - 6, 308, mid + 6, ColorToARGB(C'40,48,62'));
+      panel.FillRectangle(218, mid - 6, 218 + (int)MathRound(90 * share), mid + 6, ColorToARGB(clr));
+      Cell(360, mid, DoubleToString(100 * share, 1) + "%", clrWhite);
+      if(k == 3)
+         continue;
+      double average = share * target[k] - (1.0 - share) * InpSL;
+      Cell(420, mid, DoubleToString(100 * InpSL / (InpSL + target[k]), 1) + "%", clrSilver);
+      Cell(490, mid, (total > 0) ? StringFormat("%+.2f", average) : "-", (average > 0) ? ClrBuy : ClrSell);
+     }
+   panel.Update(false);
+  }
+//+------------------------------------------------------------------+
