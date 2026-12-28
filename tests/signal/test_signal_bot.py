@@ -63,6 +63,13 @@ class Engine(unittest.TestCase):
         for t in skipped:
             self.assertEqual(sum(s.opened < t and (s.closed or 10**12) > t - 60 for s in found), 4)
 
+    def test_every_signal_is_the_rule_without_the_number_limit(self):
+        bars = walk(6000)
+        every = signals(bars, CFG["signal"], CFG["orders"], every=True)
+        capped = {s.opened for s in signals(bars, CFG["signal"], CFG["orders"])}
+        self.assertLess(capped, {s.opened for s in every})
+        self.assertEqual([s.opened for s in every], [s.opened for s in signals(bars, {**CFG["signal"], "max_open": 1000}, CFG["orders"])])
+
     def test_no_look_ahead(self):
         bars = walk(3000)
         full = signals(bars, CFG["signal"], CFG["orders"])
@@ -124,6 +131,23 @@ class Replay(unittest.TestCase):
         done, _ = self.run_bars([(99.8, 105.5, 99, 105), (105, 121, 104, 120)])
         self.assertEqual([(leg.leg, reason) for leg, _, _, reason, _ in done], [("TP3", "tp")])
         self.assertAlmostEqual(done[0][4], 19.9)
+
+    def test_only_held_orders_use_a_number(self):
+        bars = walk(6000)
+        found = signals(bars, CFG["signal"], CFG["orders"], every=True)
+        done, blocked = replay(bars, found, CFG, 1_000_000.0, 100.0)
+        legs = sorted(((leg.open_t, end, leg.number) for leg, end, *_ in done))
+        most = 0
+        for t, _, number in legs:
+            others = [n for a, b, n in legs if a < t <= b]  # ปิดในแท่งนี้ = ตอนเปิดแท่งยังถืออยู่
+            self.assertLessEqual(len(others), 3)
+            self.assertEqual(number, min({1, 2, 3, 4} - set(others)))
+            most = max(most, len(others) + 1)
+        self.assertEqual(most, 4)
+        self.assertGreater(blocked["max_open"], 0)
+        # หลังปิดหมดตอน flat ช่องว่างทันที แม้สัญญาณบนกราฟยังไม่จบ
+        by_chart = {s.opened for s in signals(bars, CFG["signal"], CFG["orders"])}
+        self.assertTrue({t for t, _, _ in legs} - by_chart)
 
     def test_flat_at_the_configured_time(self):
         start = DAY0 + (20 * 60 + 29) * 60
@@ -221,6 +245,20 @@ class LiveBot(unittest.TestCase):
         self.enter_many(bot, [SHORT], first=5)
         self.assertEqual((len(self.mt5.open), self.events[-1][1]["why"]), (4, "max_open"))
 
+    def test_a_closed_order_frees_its_number_for_the_next_signal(self):
+        bot = self.bot()
+        self.enter_many(bot, [LONG, SHORT, LONG, LONG])
+        self.mt5.finish(502, 109.8, FakeMT5.DEAL_REASON_SL)
+        bot.manage()
+        self.enter_many(bot, [SHORT], first=5)  # สัญญาณมาพร้อมเลข 5 แต่ช่องที่ว่างคือ 2
+        self.assertEqual(self.mt5.sent[-1]["comment"], "CTS:2:TP3")
+        self.assertEqual(sorted(x.number for x in bot.legs), [1, 2, 3, 4])
+
+    def test_signals_the_bot_does_not_hold_take_no_number(self):
+        bot = self.bot()
+        self.enter_many(bot, [LONG], first=4)  # บนกราฟเป็นตัวที่ 4 แต่บอทยังไม่ถืออะไร
+        self.assertEqual(self.mt5.sent[-1]["comment"], "CTS:1:TP3")
+
     def test_orders_left_by_the_three_order_version_are_still_managed(self):
         self.bot().enter(sig())
         path = self.dir / "state.json"
@@ -244,7 +282,7 @@ class LiveBot(unittest.TestCase):
         self.mt5.fail = {1}
         bot = self.bot()
         self.enter_many(bot, [LONG, SHORT])
-        self.assertEqual([(x.number, x.position_id) for x in bot.legs], [(2, 502)])
+        self.assertEqual([(x.number, x.position_id) for x in bot.legs], [(1, 502)])
 
     def test_no_entry_when_late_stopped_or_positions_cannot_be_read(self):
         self.mt5.now = T0 + 30

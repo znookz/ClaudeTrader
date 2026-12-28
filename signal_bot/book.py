@@ -25,6 +25,12 @@ class Leg:
     position_id: int = 0
 
 
+def free_number(cfg: dict, legs: list[Leg]) -> int:
+    """เลขน้อยที่สุดที่ไม่มีไม้ถืออยู่ (เต็มแล้ว = เลขสุดท้าย ซึ่ง entry_block จะไม่ให้เข้า)"""
+    used, top = {x.number for x in legs}, cfg["signal"]["max_open"]
+    return next((n for n in range(1, top + 1) if n not in used), top)
+
+
 def target_of(cfg: dict, sig: Signal) -> tuple[str, float]:
     """(ชื่อ, ราคา) ของเป้าที่ไม้เดียวของสัญญาณใช้"""
     n = cfg["orders"]["target"]
@@ -106,7 +112,7 @@ def replay(bars: list[Bar], sigs: list[Signal], cfg: dict, balance: float, contr
             else:
                 entry = bar.open + bar.spread + slip if sig.side == LONG else bar.open - slip
                 name, tp = target_of(cfg, sig)
-                legs.append(Leg(sig.signal_t, bar.t, sig.side, name, entry, sig.sl, tp, sig.number))
+                legs.append(Leg(sig.signal_t, bar.t, sig.side, name, entry, sig.sl, tp, free_number(cfg, legs)))
         for leg in list(legs):
             cost = 0.0 if leg.side == LONG else bar.spread
             worst, best = (bar.low, bar.high) if leg.side == LONG else (bar.high + cost, bar.low + cost)

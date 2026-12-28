@@ -13,7 +13,7 @@ from tools.data.config import REPO_ROOT
 from tools.execution.broker import MT5Broker
 from tools.execution.early_close import entries_blocked, must_be_flat
 
-from .book import DAY, Leg, append_leg, entry_block, minutes, replay, summarize, target_of, utc_minute
+from .book import DAY, Leg, append_leg, entry_block, free_number, minutes, replay, summarize, target_of, utc_minute
 from .engine import LONG, WARMUP, Bar, Signal, signals
 
 CONFIG = REPO_ROOT / "config" / "signal_bot.toml"
@@ -126,11 +126,12 @@ class Live:
             return None
         bars = rates(self.mt5, self.cfg, self.cfg["signal"]["history_bars"] + WARMUP, self.info.point)
         self.last_bar = bars[-1].t
-        found = signals(bars, self.cfg["signal"], self.cfg["orders"])
+        found = signals(bars, self.cfg["signal"], self.cfg["orders"], every=True)
         return found[-1] if found and found[-1].opened == bars[-1].t else None
 
     def enter(self, sig: Signal) -> None:
         now, o = self.clock(), self.cfg["orders"]
+        sig.number = free_number(self.cfg, self.legs)  # ช่องว่าง = ไม่มีไม้ของบอท ไม่ใช่สัญญาณเก่าบนกราฟ
         name, tp = target_of(self.cfg, sig)
         plan = {"number": sig.number, "side": "BUY" if sig.side == LONG else "SELL", "entry": round(sig.entry, 3), "sl": round(sig.sl, 3),
                 "leg": name, "tp": round(tp, 3)}
@@ -210,7 +211,7 @@ def main() -> None:
         if args.replay:
             info = mt5.symbol_info(cfg["run"]["symbol"])
             bars = rates(mt5, cfg, cfg["replay"]["bars"], info.point)
-            found = signals(bars, cfg["signal"], cfg["orders"])
+            found = signals(bars, cfg["signal"], cfg["orders"], every=True)
             done, blocked = replay(bars, found, cfg, mt5.account_info().balance, info.trade_contract_size)
             out = folder / FILES["replay"]
             out.unlink(missing_ok=True)

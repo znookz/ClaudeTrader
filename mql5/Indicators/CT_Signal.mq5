@@ -6,6 +6,8 @@
 //| A signal ends at TP3 or at its original SL. Up to InpMaxOpen     |
 //| signals of any side can be open together (#1 to #4); a new one   |
 //| is skipped while all numbers are in use.                         |
+//| On the timeframe of signal_bot only signals whose order the bot  |
+//| still holds stay open: the others give their number back.        |
 //| signal_bot/engine.py repeats this rule: change both together.    |
 //| Entry = open of the next bar, spread included, slippage not.     |
 //| SL and TP inside the same bar count as SL.                       |
@@ -52,6 +54,8 @@ input double InpTP2       = 10.0;   // TP2
 input double InpTP3       = 20.0;   // TP3
 input group "Open signals"
 input int    InpMaxOpen   = 4;      // Signals open at the same time (1-4)
+input long   InpBotMagic  = 20261228;            // Follow the orders of signal_bot (0 = no)
+input ENUM_TIMEFRAMES InpBotPeriod = PERIOD_M1;  // Timeframe of the bot
 input group "Display"
 input int    InpStatBars  = 50000;  // Bars in the statistics (0 = all)
 input int    InpMarks     = 15;     // Trades with TP / SL marks
@@ -80,6 +84,7 @@ struct Trade
    int               hits;          // targets reached
    datetime          hit_time[3];
    bool              active, stopped;
+   bool              dropped;       // the bot holds no order for it: no result, not in the statistics
    datetime          closed;
   };
 
@@ -297,6 +302,60 @@ void CheckExit(Trade &t, const datetime when, const double high, const double lo
      }
   }
 
+//--- on the bot's timeframe the open signals are the ones whose order the bot holds at the broker
+void FollowBot(const int last, const datetime &time[], const double &open[], const double &high[], const double &low[],
+               const int &spread[])
+  {
+   int before[SLOTS];
+   ArrayCopy(before, open_id);
+   ArrayInitialize(open_id, -1);
+   for(int p = PositionsTotal() - 1; p >= 0; p--)
+     {
+      if(PositionGetTicket(p) == 0 || PositionGetInteger(POSITION_MAGIC) != InpBotMagic || PositionGetString(POSITION_SYMBOL) != _Symbol)
+         continue;
+      string part[];                                      // comment = CTS:<number>:TP3
+      int number = (StringSplit(PositionGetString(POSITION_COMMENT), ':', part) > 1) ? (int)StringToInteger(part[1]) : 0;
+      if(number < 1 || number > SLOTS || open_id[number - 1] >= 0)
+         continue;
+      int side = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 1 : -1;
+      datetime at = (datetime)PositionGetInteger(POSITION_TIME);
+      int i = last + 1;                                   // bar of the entry, the signal is the bar before it
+      while(i > stats_from && time[i] > at)
+         i--;
+      if(i <= stats_from)
+         continue;
+      int k = n_trades - 1;
+      while(k >= 0 && (trades[k].opened != time[i] || trades[k].side != side))
+         k--;
+      if(k < 0)                                           // the number limit had skipped it on this chart
+        {
+         k = n_trades;
+         OpenTrade(number - 1, side, time[i - 1], (side > 0) ? low[i - 1] : high[i - 1], time[i], open[i], spread[i - 1] * _Point);
+         if(side > 0)
+            BuyBuffer[i - 1] = low[i - 1];
+         else
+            SellBuffer[i - 1] = high[i - 1];
+         for(int j = i; j <= last && trades[k].active; j++)
+            CheckExit(trades[k], time[j], high[j], low[j]);
+        }
+      if(trades[k].dropped)
+        {
+         trades[k].dropped = false;
+         trades[k].active = true;
+        }
+      trades[k].number = number;
+      open_id[number - 1] = trades[k].active ? k : -1;
+     }
+   for(int j = 0; j < SLOTS; j++)
+     {
+      int k = before[j];
+      if(k < 0 || !trades[k].active || open_id[trades[k].number - 1] == k)
+         continue;
+      trades[k].active = false;
+      trades[k].dropped = true;
+     }
+  }
+
 int OnCalculate(const int rates_total,
                 const int prev_calculated,
                 const datetime &time[],
@@ -341,6 +400,8 @@ int OnCalculate(const int rates_total,
          if(!trades[open_id[k]].active)
             open_id[k] = -1;
         }
+      if(i == last && InpBotMagic > 0 && _Period == InpBotPeriod)
+         FollowBot(last, time, open, high, low, spread);
       int side = SignalAt(i, tick_volume);
       int slot = FreeSlot();
       if(side == 0 || slot < 0)
@@ -487,7 +548,7 @@ void DrawBoxes(const datetime now)
       if(open_id[k] < 0)
          continue;
       int at = n_boxed++;
-      for(; at > 0 && boxed[at - 1] < open_id[k]; at--)   // newest first
+      for(; at > 0 && trades[boxed[at - 1]].opened < trades[open_id[k]].opened; at--)   // newest first
          boxed[at] = boxed[at - 1];
       boxed[at] = open_id[k];
      }
@@ -524,7 +585,7 @@ void DrawPanel(const bool full)
    int total = 0, hit[3] = {0, 0, 0}, stopped = 0;        // stopped = SL before TP1
    for(int k = 0; k < n_trades; k++)
      {
-      if(trades[k].active)
+      if(trades[k].active || trades[k].dropped)
          continue;
       total++;
       for(int h = 0; h < trades[k].hits; h++)

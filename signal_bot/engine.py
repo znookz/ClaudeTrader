@@ -3,6 +3,7 @@
 คำนวณใหม่จากประวัติทุกแท่ง ไม่เก็บสถานะ: ผลจึงเหมือนกราฟเสมอ แม้หลังเน็ตหลุดหรือเปิดบอทใหม่"""
 from collections import deque
 from dataclasses import dataclass, field
+from itertools import count
 
 LONG, SHORT = 1, -1
 WARMUP = 300  # เท่ากับ WARMUP ในอินดิเคเตอร์
@@ -49,8 +50,9 @@ def check_exit(s: Signal, bar: Bar) -> None:
         s.active, s.closed = False, bar.t
 
 
-def signals(bars: list[Bar], scfg: dict, ocfg: dict) -> list[Signal]:
-    """แท่งสุดท้ายคือแท่งที่ยังไม่ปิด (ใช้แค่เวลากับราคาเปิด) · สัญญาณใหม่คือตัวที่ opened == bars[-1].t"""
+def signals(bars: list[Bar], scfg: dict, ocfg: dict, every: bool = False) -> list[Signal]:
+    """แท่งสุดท้ายคือแท่งที่ยังไม่ปิด (ใช้แค่เวลากับราคาเปิด) · สัญญาณใหม่คือตัวที่ opened == bars[-1].t
+    every = True: ไม่ข้ามสัญญาณเพราะตัวเก่าค้างเต็ม (บอทนับช่องจากไม้ที่ถือจริงเอง)"""
     period, n_vol = scfg["rsi_period"], scfg["volume_bars"]
     upper, lower = scfg["rsi_upper"], scfg["rsi_lower"]
     up = down = 0.0
@@ -75,12 +77,12 @@ def signals(bars: list[Bar], scfg: dict, ocfg: dict) -> list[Signal]:
         side = LONG if rsi > upper >= prev else SHORT if rsi < lower <= prev else 0
         if not side or (scfg["use_volume"] and bar.volume <= scfg["volume_level"] * average):
             continue
-        if len(active) >= scfg["max_open"]:  # ค้างเต็มแล้ว = ข้าม
+        if not every and len(active) >= scfg["max_open"]:  # ค้างเต็มแล้ว = ข้าม
             continue
         used = {s.number for s in active}
         entry = bars[i + 1].open + (bar.spread if side == LONG else 0.0)
         out.append(Signal(side, bar.t, bars[i + 1].t, entry, entry - side * ocfg["sl"],
                           [entry + side * d for d in ocfg["targets"]], bar.spread,
-                          next(n for n in range(1, scfg["max_open"] + 1) if n not in used)))
+                          next(n for n in count(1) if n not in used)))
         active.append(out[-1])
     return out
