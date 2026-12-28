@@ -9,7 +9,7 @@ from lab_bot.book import minutes, utc_minute
 from .engine import LONG, Bar, Signal
 
 DAY = 86400
-COLUMNS = ["signal_utc", "open_utc", "side", "leg", "entry", "sl", "tp", "close_utc", "exit", "reason", "pnl_usd"]
+COLUMNS = ["signal_utc", "open_utc", "number", "side", "leg", "entry", "sl", "tp", "close_utc", "exit", "reason", "pnl_usd"]
 
 
 @dataclass
@@ -21,24 +21,26 @@ class Leg:
     entry: float
     sl: float
     tp: float
+    number: int = 1
     position_id: int = 0
 
 
-def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, open_legs: int, day_start: float,
-                day_pnl: float, contract: float) -> str:
-    """เหตุผลที่ห้ามเข้า ("" = เข้าได้)"""
+def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held: list[tuple[int, float, float]],
+                day_start: float, day_pnl: float, contract: float) -> str:
+    """เหตุผลที่ห้ามเข้า ("" = เข้าได้) · held = (ฝั่ง, ราคาเปิด, SL) ของไม้ที่บอทถืออยู่"""
     r, o = cfg["risk"], cfg["orders"]
     if utc_minute(now) > minutes(r["last_entry_utc"]):
         return "session"
     if ask - bid > r["max_spread"]:
         return "spread"
-    if open_legs:
+    if any(side == sig.side or not cfg["signal"]["two_sides"] for side, _, _ in held):
         return "previous_set_open"
     price = ask if sig.side == LONG else bid
     if abs(price - sig.entry) > o["max_entry_gap"]:
         return "price_moved"
-    new_risk = abs(price - sig.sl) * o["lot"] * contract * len(sig.targets)
-    if max(-day_pnl, 0.0) + new_risk > day_start * r["daily_loss_limit_pct"] / 100:
+    # ไม้ที่ไม่มี SL นับเสี่ยงไม่จำกัด ให้บล็อกไม้ใหม่
+    distance = sum(abs(entry - sl) if sl else float("inf") for _, entry, sl in held) + abs(price - sig.sl) * len(sig.targets)
+    if max(-day_pnl, 0.0) + distance * o["lot"] * contract > day_start * r["daily_loss_limit_pct"] / 100:
         return "daily_loss_limit"
     return ""
 
@@ -53,7 +55,7 @@ def append_leg(path: Path, leg: Leg, close_t: float, price: float, reason: str, 
         w = csv.writer(f)
         if new:
             w.writerow(COLUMNS)
-        w.writerow([stamp(leg.signal_t), stamp(leg.open_t), "BUY" if leg.side == LONG else "SELL", leg.leg,
+        w.writerow([stamp(leg.signal_t), stamp(leg.open_t), leg.number, "BUY" if leg.side == LONG else "SELL", leg.leg,
                     round(leg.entry, 3), round(leg.sl, 3), round(leg.tp, 3), stamp(close_t), round(price, 3), reason,
                     round(pnl, 2)])
 
@@ -90,13 +92,15 @@ def replay(bars: list[Bar], sigs: list[Signal], cfg: dict, balance: float, contr
                 close(leg, bar.t, market(leg, bar, bar.open), "flat")
         sig = by_open.get(bar.t)
         if sig:
-            why = "halted" if halted else entry_block(cfg, bar.t, sig, bar.open, bar.open + bar.spread, len(legs), day_start,
-                                                      balance - day_start, contract)
+            why = "halted" if halted else entry_block(cfg, bar.t, sig, bar.open, bar.open + bar.spread,
+                                                      [(x.side, x.entry, x.sl) for x in legs], day_start, balance - day_start,
+                                                      contract)
             if why:
                 blocked[why] = blocked.get(why, 0) + 1
             else:
                 entry = bar.open + bar.spread + slip if sig.side == LONG else bar.open - slip
-                legs += [Leg(sig.signal_t, bar.t, sig.side, f"TP{k}", entry, sig.sl, tp) for k, tp in enumerate(sig.targets, 1)]
+                legs += [Leg(sig.signal_t, bar.t, sig.side, f"TP{k}", entry, sig.sl, tp, sig.number)
+                         for k, tp in enumerate(sig.targets, 1)]
         for leg in list(legs):
             cost = 0.0 if leg.side == LONG else bar.spread
             worst, best = (bar.low, bar.high) if leg.side == LONG else (bar.high + cost, bar.low + cost)

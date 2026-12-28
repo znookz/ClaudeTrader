@@ -131,7 +131,7 @@ class Live:
 
     def enter(self, sig: Signal) -> None:
         now, o = self.clock(), self.cfg["orders"]
-        plan = {"side": "BUY" if sig.side == LONG else "SELL", "entry": round(sig.entry, 3), "sl": round(sig.sl, 3),
+        plan = {"number": sig.number, "side": "BUY" if sig.side == LONG else "SELL", "entry": round(sig.entry, 3), "sl": round(sig.sl, 3),
                 "tp": [round(x, 3) for x in sig.targets]}
         if sig.opened <= self.last_signal:
             return  # เข้าไปแล้วก่อนรีสตาร์ท
@@ -143,8 +143,8 @@ class Live:
                else "stop_file" if (self.dir / self.cfg["files"]["stop_file"]).exists()
                else "halted" if self.halted_day == int(now) // DAY
                else "early_close" if entries_blocked(now)
-               else entry_block(self.cfg, now, sig, q.bid, q.ask, len(self.positions()), day_start, pnl,
-                                self.info.trade_contract_size))
+               else entry_block(self.cfg, now, sig, q.bid, q.ask, [(p.side, p.open_price, p.stop_price) for p in self.positions()],
+                                day_start, pnl, self.info.trade_contract_size))
         if why:
             self.log("skip", why=why, **plan)
             return
@@ -155,12 +155,13 @@ class Live:
             raise SystemExit("บัญชีใน MT5 เปลี่ยน → หยุด")
         for k, tp in enumerate(sig.targets, 1):
             name = f"TP{k}"
-            res = self.broker.market_order(self.symbol, sig.side, o["lot"], sig.sl, f"{self.cfg['run']['comment_prefix']}:{name}",
-                                           self.magic, o["deviation_points"], tp)
+            comment = f"{self.cfg['run']['comment_prefix']}:{sig.number}:{name}"
+            res = self.broker.market_order(self.symbol, sig.side, o["lot"], sig.sl, comment, self.magic, o["deviation_points"], tp)
             # เลขไม้ = เลขออเดอร์ที่เปิด (บัญชี hedging) · res.position_id เดาจากเวลาเปิด แยก 3 ไม้ในวินาทีเดียวกันไม่ได้
             self.log("order", leg=name, ok=res.ok, message=res.message, position=res.order_id, fill=res.fill_price, **plan)
             if res.ok and res.order_id:
-                self.legs.append(Leg(sig.signal_t, now, sig.side, name, res.fill_price or sig.entry, sig.sl, tp, res.order_id))
+                self.legs.append(Leg(sig.signal_t, now, sig.side, name, res.fill_price or sig.entry, sig.sl, tp, sig.number,
+                                     res.order_id))
                 self._save()
 
     def step(self) -> None:

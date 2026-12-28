@@ -28,6 +28,7 @@ class Signal:
     sl: float
     targets: list[float]
     cost: float
+    number: int = 1  # สัญญาณที่ 1 หรือ 2 (เลขว่างที่น้อยที่สุดตอนเกิด)
     hits: int = 0
     active: bool = True
     hit_t: list[int] = field(default_factory=list)
@@ -56,6 +57,7 @@ def signals(bars: list[Bar], scfg: dict, ocfg: dict) -> list[Signal]:
     rsi = 50.0
     volumes: deque = deque(maxlen=n_vol)
     out: list[Signal] = []
+    active: list[Signal] = []
     for i in range(len(bars) - 1):
         bar = bars[i]
         if i:
@@ -67,14 +69,17 @@ def signals(bars: list[Bar], scfg: dict, ocfg: dict) -> list[Signal]:
         volumes.append(bar.volume)
         if i < WARMUP + n_vol:
             continue
-        if out and out[-1].active:
-            check_exit(out[-1], bar)
-            if out[-1].active:  # ทีละสัญญาณ: ไม้เดิมยังไม่จบ = ข้าม
-                continue
+        for s in active:
+            check_exit(s, bar)
+        active = [s for s in active if s.active]
         side = LONG if rsi > upper >= prev else SHORT if rsi < lower <= prev else 0
         if not side or (scfg["use_volume"] and bar.volume <= scfg["volume_level"] * average):
             continue
+        if any(s.side == side or not scfg["two_sides"] for s in active):  # ฝั่งเดียวกันยังไม่จบ = ข้าม
+            continue
         entry = bars[i + 1].open + (bar.spread if side == LONG else 0.0)
         out.append(Signal(side, bar.t, bars[i + 1].t, entry, entry - side * ocfg["sl"],
-                          [entry + side * d for d in ocfg["targets"]], bar.spread))
+                          [entry + side * d for d in ocfg["targets"]], bar.spread,
+                          2 if any(s.number == 1 for s in active) else 1))
+        active.append(out[-1])
     return out

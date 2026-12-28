@@ -3,7 +3,10 @@
 //| Signal: RSI closes above the upper level = BUY, below the lower  |
 //| level = SELL, with optional volume, MACD and Heikin Ashi filters.|
 //| Only closed bars are used and a signal never moves (no repaint). |
-//| One trade at a time: it ends at TP3 or at the original SL.       |
+//| A signal ends at TP3 or at its original SL. One BUY and one SELL |
+//| can be open together (#1 and #2); a repeat of an open side is    |
+//| skipped. InpTwoSides = false: one signal at a time.              |
+//| signal_bot/engine.py repeats this rule: change both together.    |
 //| Entry = open of the next bar, spread included, slippage not.     |
 //| SL and TP inside the same bar count as SL.                       |
 //| Display only, it never sends orders. The hit rates describe the  |
@@ -47,6 +50,8 @@ input double InpSL        = 10.0;   // SL
 input double InpTP1       = 5.0;    // TP1
 input double InpTP2       = 10.0;   // TP2
 input double InpTP3       = 20.0;   // TP3
+input group "Open signals"
+input bool   InpTwoSides  = true;   // Show an opposite signal while one is open
 input group "Display"
 input int    InpStatBars  = 50000;  // Bars in the statistics (0 = all)
 input int    InpMarks     = 15;     // Trades with TP / SL marks
@@ -64,6 +69,7 @@ input bool   InpAlert     = true;   // Popup alert on a new signal
 struct Trade
   {
    int               side;          // 1 = buy, -1 = sell
+   int               number;        // #1 or #2, the lowest free one
    datetime          signal_time;   // closed bar that gave the signal
    double            signal_price;  // its low (buy) or high (sell)
    datetime          opened;
@@ -79,6 +85,9 @@ double   BuyBuffer[], SellBuffer[];
 Trade    trades[];
 int      n_trades, done, stats_from;
 datetime stats_start;
+int      open_id[2];            // open trade with number k + 1, -1 = none
+int      boxed[2], n_boxed;     // trades drawn with a box, newest first
+int      box_scale;             // chart zoom the boxes were placed for
 datetime box_right;
 datetime alerted;               // newest bar already handled by the alert
 double   fit_top, fit_bottom;
@@ -87,7 +96,7 @@ double   avg_up, avg_down, rsi, rsi_prev;
 double   ema_fast, ema_slow, ema_sig;
 double   ha_open, ha_close;
 int      ha_up, ha_down;
-CCanvas  panel, tags[5];
+CCanvas  panel, tags[10];
 
 color    ClrSL = C'239,68,68', ClrEntry = C'14,165,233', ClrBuy = C'34,197,94', ClrSell = C'244,63,94';
 color    ClrTP[3] = {C'16,185,129', C'59,130,246', C'217,119,6'};
@@ -109,7 +118,8 @@ int OnInit()
    PlotIndexSetDouble(1, PLOT_EMPTY_VALUE, EMPTY_VALUE);
    IndicatorSetString(INDICATOR_SHORTNAME, "CT Signal");
    done = -1;
-   n_trades = 0;
+   n_trades = n_boxed = 0;
+   open_id[0] = open_id[1] = -1;
    fit_top = fit_bottom = 0.0;
    alerted = 0;
    return(INIT_SUCCEEDED);
@@ -118,7 +128,7 @@ int OnInit()
 void OnDeinit(const int reason)
   {
    panel.Destroy();
-   for(int k = 0; k < 5; k++)
+   for(int k = 0; k < 10; k++)
       tags[k].Destroy();
    ObjectsDeleteAll(0, PREFIX);
    if(InpFitBox)
@@ -138,9 +148,9 @@ void FitScale()
    if(hi < 0 || lo < 0)
       return;
    double top = iHigh(_Symbol, _Period, hi), bottom = iLow(_Symbol, _Period, lo);
-   if(n_trades > 0)
+   for(int k = 0; k < n_boxed; k++)
      {
-      Trade t = trades[n_trades - 1];
+      Trade t = trades[boxed[k]];
       if(t.opened <= iTime(_Symbol, _Period, start) && box_right >= iTime(_Symbol, _Period, first))
         {
          top = MathMax(top, MathMax(t.sl, t.tp[2]));
@@ -162,8 +172,11 @@ void FitScale()
 
 void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
   {
-   if(id == CHARTEVENT_CHART_CHANGE)
-      FitScale();
+   if(id != CHARTEVENT_CHART_CHANGE)
+      return;
+   if(n_trades > 0 && (int)ChartGetInteger(0, CHART_SCALE) != box_scale)
+      DrawBoxes(iTime(_Symbol, _Period, 0));              // the tags need another distance after a zoom
+   FitScale();
   }
 
 //--- one closed bar: RSI (Wilder), MACD, Heikin Ashi
@@ -225,6 +238,14 @@ int SignalAt(const int i, const long &tick_volume[])
    return(side);
   }
 
+bool SideIsFree(const int side)
+  {
+   for(int k = 0; k < 2; k++)
+      if(open_id[k] >= 0 && (!InpTwoSides || trades[open_id[k]].side == side))
+         return(false);
+   return(true);
+  }
+
 void OpenTrade(const int side, const datetime signal_time, const double signal_price,
                const datetime when, const double bid, const double cost)
   {
@@ -243,6 +264,9 @@ void OpenTrade(const int side, const datetime signal_time, const double signal_p
    t.tp[1] = t.entry + side * InpTP2;
    t.tp[2] = t.entry + side * InpTP3;
    t.active = true;
+   int slot = (open_id[0] < 0) ? 0 : 1;
+   t.number = slot + 1;
+   open_id[slot] = n_trades;
    trades[n_trades++] = t;
   }
 
@@ -290,7 +314,8 @@ int OnCalculate(const int rates_total,
    if(full)
      {
       done = -1;
-      n_trades = 0;
+      n_trades = n_boxed = 0;
+      open_id[0] = open_id[1] = -1;
       stats_from = MathMax(WARMUP + InpVolBars, (InpStatBars > 0) ? last - InpStatBars : 0);
       stats_start = time[stats_from];
      }
@@ -302,12 +327,16 @@ int OnCalculate(const int rates_total,
       UpdateValues(i, open, high, low, close);
       if(i < stats_from)
          continue;
-      if(n_trades > 0 && trades[n_trades - 1].active && time[i] >= trades[n_trades - 1].opened)
-         CheckExit(trades[n_trades - 1], time[i], high[i], low[i]);
-      if(n_trades > 0 && trades[n_trades - 1].active)
-         continue;
+      for(int k = 0; k < 2; k++)
+        {
+         if(open_id[k] < 0)
+            continue;
+         CheckExit(trades[open_id[k]], time[i], high[i], low[i]);
+         if(!trades[open_id[k]].active)
+            open_id[k] = -1;
+        }
       int side = SignalAt(i, tick_volume);
-      if(side == 0)
+      if(side == 0 || !SideIsFree(side))
          continue;
       OpenTrade(side, time[i], (side > 0) ? low[i] : high[i], time[i + 1], open[i + 1], spread[i] * _Point);
       if(side > 0)
@@ -320,7 +349,7 @@ int OnCalculate(const int rates_total,
    SellBuffer[rates_total - 1] = EMPTY_VALUE;
 
    DrawMarks();
-   DrawBox(time[rates_total - 1]);
+   DrawBoxes(time[rates_total - 1]);
    if(InpShowPanel)
       DrawPanel(full);
    FitScale();
@@ -331,7 +360,7 @@ int OnCalculate(const int rates_total,
    if(InpAlert && alerted > 0 && now > alerted && n_trades > 0 && trades[n_trades - 1].opened == now)
      {
       Trade t = trades[n_trades - 1];
-      Alert(_Symbol, " ", StringSubstr(EnumToString(_Period), 7), (t.side > 0) ? " BUY " : " SELL ",
+      Alert(_Symbol, " ", StringSubstr(EnumToString(_Period), 7), " ", Named(t, (t.side > 0) ? "BUY" : "SELL"), " ",
             DoubleToString(t.entry, _Digits), "  SL ", DoubleToString(t.sl, _Digits),
             "  TP1 ", DoubleToString(t.tp[0], _Digits), "  TP2 ", DoubleToString(t.tp[1], _Digits),
             "  TP3 ", DoubleToString(t.tp[2], _Digits));
@@ -352,6 +381,11 @@ void Mark(const string name, const datetime when, const double price, const stri
    ObjectSetInteger(0, obj, OBJPROP_SELECTABLE, false);
   }
 
+string Named(const Trade &t, const string text)
+  {
+   return(InpTwoSides ? "#" + (string)t.number + " " + text : text);
+  }
+
 void DrawMarks()
   {
    ObjectsDeleteAll(0, PREFIX + "m_");
@@ -359,12 +393,12 @@ void DrawMarks()
      {
       Trade t = trades[k];
       int far_side = (t.side > 0) ? ANCHOR_LOWER : ANCHOR_UPPER;
-      Mark((string)k + "_side", t.signal_time, t.signal_price, (t.side > 0) ? "BUY" : "SELL",
+      Mark((string)k + "_side", t.signal_time, t.signal_price, Named(t, (t.side > 0) ? "BUY" : "SELL"),
            (t.side > 0) ? ClrBuy : ClrSell, (t.side > 0) ? ANCHOR_UPPER : ANCHOR_LOWER);
       for(int h = 0; h < t.hits; h++)
-         Mark((string)k + "_tp" + (string)h, t.hit_time[h], t.tp[h], "TP" + (string)(h + 1), ClrTP[h], far_side);
+         Mark((string)k + "_tp" + (string)h, t.hit_time[h], t.tp[h], Named(t, "TP" + (string)(h + 1)), ClrTP[h], far_side);
       if(t.stopped)
-         Mark((string)k + "_sl", t.closed, t.sl, "SL", ClrSL, (t.side > 0) ? ANCHOR_UPPER : ANCHOR_LOWER);
+         Mark((string)k + "_sl", t.closed, t.sl, Named(t, "SL"), ClrSL, (t.side > 0) ? ANCHOR_UPPER : ANCHOR_LOWER);
      }
   }
 
@@ -383,7 +417,7 @@ void Level(const int k, const string name, const datetime t1, const datetime t2,
    string line = PREFIX + "z_line" + (string)k;
    ObjectCreate(0, line, OBJ_TREND, 0, t1, price, t2, price);
    ObjectSetInteger(0, line, OBJPROP_COLOR, clr);
-   ObjectSetInteger(0, line, OBJPROP_STYLE, (k == 0) ? STYLE_SOLID : STYLE_DASH);
+   ObjectSetInteger(0, line, OBJPROP_STYLE, (k % 5 == 0) ? STYLE_SOLID : STYLE_DASH);
    ObjectSetInteger(0, line, OBJPROP_RAY_RIGHT, false);
    ObjectSetInteger(0, line, OBJPROP_SELECTABLE, false);
 
@@ -406,24 +440,55 @@ void Level(const int k, const string name, const datetime t1, const datetime t2,
    tags[k].Update(false);
   }
 
-//--- box of the newest trade (open or finished)
-void DrawBox(const datetime now)
+//--- box number b (0 = newest); the zones stop at `fill_to`, the lines and price tags run on to `right`
+void DrawBox(const int b, const datetime fill_to, const datetime right)
+  {
+   Trade t = trades[boxed[b]];
+   string id = (string)b;
+   if(fill_to > t.opened)
+     {
+      Zone("sl" + id, t.opened, fill_to, t.entry, t.sl, C'60,22,28');
+      Zone("tp1" + id, t.opened, fill_to, t.entry, t.tp[0], C'12,52,38');
+      Zone("tp2" + id, t.opened, fill_to, t.tp[0], t.tp[1], C'18,34,72');
+      Zone("tp3" + id, t.opened, fill_to, t.tp[1], t.tp[2], C'62,40,12');
+     }
+   Level(5 * b, Named(t, (t.side > 0) ? "BUY" : "SELL"), t.opened, right, t.entry, ClrEntry);
+   Level(5 * b + 1, Named(t, "SL"), t.opened, right, t.sl, ClrSL);
+   for(int k = 0; k < 3; k++)
+      Level(5 * b + 2 + k, Named(t, "TP" + (string)(k + 1)), t.opened, right, t.tp[k], ClrTP[k]);
+  }
+
+//--- all open trades, or the newest finished one when none is open
+void DrawBoxes(const datetime now)
   {
    ObjectsDeleteAll(0, PREFIX + "z_");
-   if(n_trades == 0)
+   n_boxed = 0;
+   int newer = MathMax(open_id[0], open_id[1]), older = MathMin(open_id[0], open_id[1]);
+   if(newer < 0)
+      newer = n_trades - 1;
+   if(newer >= 0)
+      boxed[n_boxed++] = newer;
+   if(older >= 0)
+      boxed[n_boxed++] = older;
+   for(int k = 5 * n_boxed; k < 10; k++)
+      tags[k].Destroy();
+   if(n_boxed == 0)
       return;
-   Trade t = trades[n_trades - 1];
+
    int bar = PeriodSeconds();
-   datetime right = MathMax(t.active ? now + 6 * bar : t.closed, t.opened + 20 * bar);
-   box_right = right;
-   Zone("sl", t.opened, right, t.entry, t.sl, C'60,22,28');
-   Zone("tp1", t.opened, right, t.entry, t.tp[0], C'12,52,38');
-   Zone("tp2", t.opened, right, t.tp[0], t.tp[1], C'18,34,72');
-   Zone("tp3", t.opened, right, t.tp[1], t.tp[2], C'62,40,12');
-   Level(0, (t.side > 0) ? "BUY" : "SELL", t.opened, right, t.entry, ClrEntry);
-   Level(1, "SL", t.opened, right, t.sl, ClrSL);
-   for(int k = 0; k < 3; k++)
-      Level(k + 2, "TP" + (string)(k + 1), t.opened, right, t.tp[k], ClrTP[k]);
+   box_scale = (int)ChartGetInteger(0, CHART_SCALE);
+   int bar_px = 1 << box_scale;
+   Trade t = trades[newer];
+   if(n_boxed == 1)
+     {
+      box_right = MathMax(t.active ? now + 6 * bar : t.closed, t.opened + 20 * bar);
+      DrawBox(0, box_right, box_right);
+      return;
+     }
+   datetime right = now + (40 / bar_px + 1) * bar;        // tags of the older trade stand right of the newer ones
+   box_right = right + ((TAG_W + 8) / bar_px + 1) * bar;
+   DrawBox(1, t.opened, box_right);
+   DrawBox(0, right, right);
   }
 
 void Cell(const int x, const int y, const string text, const color clr, const uint align = TA_RIGHT)

@@ -30,7 +30,7 @@ Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
 - No hardcoded limits, symbols or timeframes in code; read them from `config/`.
 - Exception requested by the user (2026-12-23): `lab_bot/` (experimental, demo only) uses only its own limits in `config/lab_bot.toml` (fixed 0.01 lot, 10% daily loss). See `llm-docs/lab-bot-schema.md`.
 - Exception requested by the user (2026-12-23): `recovery_bot/` (demo only, later trades size up to win back losses, user accepts blow-ups) uses only `config/recovery_bot.toml`; no risk-manager approval. It must never run on a real account. See `llm-docs/recovery-bot-schema.md`.
-- Exception approved by the user (2026-12-28): `signal_bot/` (demo only, three 0.01-lot orders per CT_Signal signal) uses only its own limits in `config/signal_bot.toml` (2% daily loss); no risk-manager approval. See `llm-docs/signal-bot-schema.md`.
+- Exception approved by the user (2026-12-28): `signal_bot/` (demo only, three 0.01-lot orders per CT_Signal signal, at most one BUY and one SELL signal open = 6 orders) uses only its own limits in `config/signal_bot.toml` (2% daily loss); no risk-manager approval. See `llm-docs/signal-bot-schema.md`.
 - Secrets (API keys, account numbers) live only in `.env`. Never print or commit them.
 - No new dependencies without user instruction.
 - Backtest results are invalid unless spread, swap and slippage are modeled.
