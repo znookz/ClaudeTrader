@@ -25,21 +25,27 @@ class Leg:
     position_id: int = 0
 
 
-def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held: list[tuple[int, float, float]],
+def target_of(cfg: dict, sig: Signal) -> tuple[str, float]:
+    """(ชื่อ, ราคา) ของเป้าที่ไม้เดียวของสัญญาณใช้"""
+    n = cfg["orders"]["target"]
+    return f"TP{n}", sig.targets[n - 1]
+
+
+def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held: list[tuple[float, float]],
                 day_start: float, day_pnl: float, contract: float) -> str:
-    """เหตุผลที่ห้ามเข้า ("" = เข้าได้) · held = (ฝั่ง, ราคาเปิด, SL) ของไม้ที่บอทถืออยู่"""
+    """เหตุผลที่ห้ามเข้า ("" = เข้าได้) · held = (ราคาเปิด, SL) ของไม้ที่บอทถืออยู่"""
     r, o = cfg["risk"], cfg["orders"]
     if utc_minute(now) > minutes(r["last_entry_utc"]):
         return "session"
     if ask - bid > r["max_spread"]:
         return "spread"
-    if any(side == sig.side or not cfg["signal"]["two_sides"] for side, _, _ in held):
-        return "previous_set_open"
+    if len(held) >= cfg["signal"]["max_open"]:
+        return "max_open"
     price = ask if sig.side == LONG else bid
     if abs(price - sig.entry) > o["max_entry_gap"]:
         return "price_moved"
     # ไม้ที่ไม่มี SL นับเสี่ยงไม่จำกัด ให้บล็อกไม้ใหม่
-    distance = sum(abs(entry - sl) if sl else float("inf") for _, entry, sl in held) + abs(price - sig.sl) * len(sig.targets)
+    distance = sum(abs(entry - sl) if sl else float("inf") for entry, sl in held) + abs(price - sig.sl)
     if max(-day_pnl, 0.0) + distance * o["lot"] * contract > day_start * r["daily_loss_limit_pct"] / 100:
         return "daily_loss_limit"
     return ""
@@ -93,14 +99,14 @@ def replay(bars: list[Bar], sigs: list[Signal], cfg: dict, balance: float, contr
         sig = by_open.get(bar.t)
         if sig:
             why = "halted" if halted else entry_block(cfg, bar.t, sig, bar.open, bar.open + bar.spread,
-                                                      [(x.side, x.entry, x.sl) for x in legs], day_start, balance - day_start,
+                                                      [(x.entry, x.sl) for x in legs], day_start, balance - day_start,
                                                       contract)
             if why:
                 blocked[why] = blocked.get(why, 0) + 1
             else:
                 entry = bar.open + bar.spread + slip if sig.side == LONG else bar.open - slip
-                legs += [Leg(sig.signal_t, bar.t, sig.side, f"TP{k}", entry, sig.sl, tp, sig.number)
-                         for k, tp in enumerate(sig.targets, 1)]
+                name, tp = target_of(cfg, sig)
+                legs.append(Leg(sig.signal_t, bar.t, sig.side, name, entry, sig.sl, tp, sig.number))
         for leg in list(legs):
             cost = 0.0 if leg.side == LONG else bar.spread
             worst, best = (bar.low, bar.high) if leg.side == LONG else (bar.high + cost, bar.low + cost)

@@ -13,7 +13,7 @@ BOTS = [
     ("บอทหลัก (กลยุทธ์ใน config/execution.toml)", ["tools.execution.bot", "--send-orders"]),
     ("handbook_bot (ตามตำรา · โหมดตาม config/handbook_bot.toml)", ["handbook_bot.runner"]),
     ("lab_bot (ทดลอง M1)", ["lab_bot", "--send-orders"]),
-    ("signal_bot (ตาม CT_Signal · 3 ไม้ TP1 TP2 TP3)", ["signal_bot", "--send-orders"]),
+    ("signal_bot (ตาม CT_Signal · สัญญาณละ 1 ไม้ สูงสุด 4)", ["signal_bot", "--send-orders"]),
 ]
 # ไม่ใช่บอทเทรด: อ่าน MT5 อย่างเดียว · "เปิดบอททั้งหมด" ไม่รวมตัวนี้
 JOURNAL = ("สมุดบันทึกไม้ที่เทรดเอง (อ่านอย่างเดียว + เตือนความเสี่ยง)", ["tools.manual_journal", "--watch"])

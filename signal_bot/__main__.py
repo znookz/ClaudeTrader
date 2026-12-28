@@ -13,7 +13,7 @@ from tools.data.config import REPO_ROOT
 from tools.execution.broker import MT5Broker
 from tools.execution.early_close import entries_blocked, must_be_flat
 
-from .book import DAY, Leg, append_leg, entry_block, minutes, replay, summarize, utc_minute
+from .book import DAY, Leg, append_leg, entry_block, minutes, replay, summarize, target_of, utc_minute
 from .engine import LONG, WARMUP, Bar, Signal, signals
 
 CONFIG = REPO_ROOT / "config" / "signal_bot.toml"
@@ -131,8 +131,9 @@ class Live:
 
     def enter(self, sig: Signal) -> None:
         now, o = self.clock(), self.cfg["orders"]
+        name, tp = target_of(self.cfg, sig)
         plan = {"number": sig.number, "side": "BUY" if sig.side == LONG else "SELL", "entry": round(sig.entry, 3), "sl": round(sig.sl, 3),
-                "tp": [round(x, 3) for x in sig.targets]}
+                "leg": name, "tp": round(tp, 3)}
         if sig.opened <= self.last_signal:
             return  # เข้าไปแล้วก่อนรีสตาร์ท
         self.last_signal = sig.opened
@@ -143,7 +144,7 @@ class Live:
                else "stop_file" if (self.dir / self.cfg["files"]["stop_file"]).exists()
                else "halted" if self.halted_day == int(now) // DAY
                else "early_close" if entries_blocked(now)
-               else entry_block(self.cfg, now, sig, q.bid, q.ask, [(p.side, p.open_price, p.stop_price) for p in self.positions()],
+               else entry_block(self.cfg, now, sig, q.bid, q.ask, [(p.open_price, p.stop_price) for p in self.positions()],
                                 day_start, pnl, self.info.trade_contract_size))
         if why:
             self.log("skip", why=why, **plan)
@@ -153,16 +154,13 @@ class Live:
             return
         if self._account_id() != self.account:
             raise SystemExit("บัญชีใน MT5 เปลี่ยน → หยุด")
-        for k, tp in enumerate(sig.targets, 1):
-            name = f"TP{k}"
-            comment = f"{self.cfg['run']['comment_prefix']}:{sig.number}:{name}"
-            res = self.broker.market_order(self.symbol, sig.side, o["lot"], sig.sl, comment, self.magic, o["deviation_points"], tp)
-            # เลขไม้ = เลขออเดอร์ที่เปิด (บัญชี hedging) · res.position_id เดาจากเวลาเปิด แยก 3 ไม้ในวินาทีเดียวกันไม่ได้
-            self.log("order", leg=name, ok=res.ok, message=res.message, position=res.order_id, fill=res.fill_price, **plan)
-            if res.ok and res.order_id:
-                self.legs.append(Leg(sig.signal_t, now, sig.side, name, res.fill_price or sig.entry, sig.sl, tp, sig.number,
-                                     res.order_id))
-                self._save()
+        comment = f"{self.cfg['run']['comment_prefix']}:{sig.number}:{name}"
+        res = self.broker.market_order(self.symbol, sig.side, o["lot"], sig.sl, comment, self.magic, o["deviation_points"], tp)
+        # เลขไม้ = เลขออเดอร์ที่เปิด (บัญชี hedging) · res.position_id เดาจากเวลาเปิด จึงไม่ใช้
+        self.log("order", ok=res.ok, message=res.message, position=res.order_id, fill=res.fill_price, **plan)
+        if res.ok and res.order_id:
+            self.legs.append(Leg(sig.signal_t, now, sig.side, name, res.fill_price or sig.entry, sig.sl, tp, sig.number, res.order_id))
+            self._save()
 
     def step(self) -> None:
         if self._account_id() != self.account:
@@ -176,7 +174,8 @@ class Live:
     def run(self) -> None:
         self.new_signal()  # สัญญาณที่เกิดก่อนเปิดบอท = ไม่เข้า รอตัวถัดไป
         self.log("start", symbol=self.symbol, timeframe=self.cfg["run"]["timeframe"], lot=self.cfg["orders"]["lot"],
-                 targets=self.cfg["orders"]["targets"], sl=self.cfg["orders"]["sl"],
+                 tp=self.cfg["orders"]["targets"][self.cfg["orders"]["target"] - 1], sl=self.cfg["orders"]["sl"],
+                 max_open=self.cfg["signal"]["max_open"],
                  daily_loss_limit_pct=self.cfg["risk"]["daily_loss_limit_pct"])
         while True:
             try:

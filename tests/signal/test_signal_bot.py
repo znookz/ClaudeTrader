@@ -1,3 +1,4 @@
+import json
 import random
 import subprocess
 import sys
@@ -31,7 +32,7 @@ def walk(n, seed=1):
 
 class Engine(unittest.TestCase):
     def test_one_signal_at_a_time_with_the_levels_of_the_indicator(self):
-        found = signals(walk(6000), {**CFG["signal"], "two_sides": False}, CFG["orders"])
+        found = signals(walk(6000), {**CFG["signal"], "max_open": 1}, CFG["orders"])
         self.assertGreater(len(found), 20)
         self.assertEqual({s.side for s in found}, {LONG, SHORT})
         for a, b in zip(found, found[1:]):
@@ -41,18 +42,26 @@ class Engine(unittest.TestCase):
         self.assertAlmostEqual(s.sl, s.entry - s.side * 10)
         self.assertEqual([round((t - s.entry) * s.side, 6) for t in s.targets], [5, 10, 20])
 
-    def test_an_opposite_signal_opens_next_to_the_first_one(self):
-        found = signals(walk(6000), {**CFG["signal"], "two_sides": True}, CFG["orders"])
-        end = 10**12
-        overlaps = 0
+    def test_up_to_four_signals_of_any_side_are_open_with_the_lowest_free_number(self):
+        found = signals(walk(6000), {**CFG["signal"], "max_open": 4}, CFG["orders"])
+        most = same_side = 0
         for i, s in enumerate(found):
-            still_open = [x for x in found[:i] if (x.closed or end) > s.signal_t]
-            self.assertLessEqual(len(still_open), 1)
-            for other in still_open:
-                overlaps += 1
-                self.assertEqual({other.side, s.side}, {LONG, SHORT})
-                self.assertEqual({other.number, s.number}, {1, 2})
-        self.assertGreater(overlaps, 5)
+            still_open = [x for x in found[:i] if (x.closed or 10**12) > s.signal_t]
+            self.assertLessEqual(len(still_open), 3)
+            self.assertEqual(s.number, min({1, 2, 3, 4} - {x.number for x in still_open}))
+            most = max(most, len(still_open) + 1)
+            same_side += any(x.side == s.side for x in still_open)
+        self.assertEqual(most, 4)
+        self.assertGreater(same_side, 5)
+
+    def test_a_signal_is_skipped_only_while_all_numbers_are_in_use(self):
+        bars, free = walk(6000), {**CFG["signal"], "max_open": 1000}
+        every = {s.opened for s in signals(bars, free, CFG["orders"])}
+        found = signals(bars, {**CFG["signal"], "max_open": 4}, CFG["orders"])
+        skipped = every - {s.opened for s in found}
+        self.assertGreater(len(skipped), 0)
+        for t in skipped:
+            self.assertEqual(sum(s.opened < t and (s.closed or 10**12) > t - 60 for s in found), 4)
 
     def test_no_look_ahead(self):
         bars = walk(3000)
@@ -91,16 +100,16 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.why(), "")
         self.assertEqual(self.why(now=DAY0 + (20 * 60 + 31) * 60), "session")
         self.assertEqual(self.why(bid=99.0), "spread")
-        self.assertEqual(self.why(held=[(LONG, 100.0, 90.0)]), "previous_set_open")
-        self.assertEqual(self.why(held=[(SHORT, 100.0, 110.0)] * 3), "")
-        self.assertEqual(self.why(held=[(SHORT, 100.0, 0.0)]), "daily_loss_limit")  # ไม้ไม่มี SL
+        self.assertEqual(self.why(held=[(100.0, 90.0)] * 3), "")
+        self.assertEqual(self.why(held=[(100.0, 90.0)] * 4), "max_open")
+        self.assertEqual(self.why(held=[(100.0, 0.0)]), "daily_loss_limit")  # ไม้ไม่มี SL
         self.assertEqual(self.why(bid=101.4, ask=101.6), "price_moved")
 
-    def test_daily_limit_counts_the_risk_of_all_three_orders(self):
-        self.assertEqual(self.why(pnl=-169.0), "")  # 169 + 30 < 200
-        self.assertEqual(self.why(pnl=-171.0), "daily_loss_limit")
-        self.assertEqual(self.why(pnl=-141.0, held=[(SHORT, 100.0, 110.0)] * 3), "daily_loss_limit")  # 141 + 30 + 30
-        self.assertEqual(self.why(start=1000.0), "daily_loss_limit")  # 30 USD > 2% ของ 1,000
+    def test_daily_limit_counts_the_risk_of_open_orders_and_the_new_one(self):
+        self.assertEqual(self.why(pnl=-189.0), "")  # 189 + 10 < 200
+        self.assertEqual(self.why(pnl=-191.0), "daily_loss_limit")
+        self.assertEqual(self.why(pnl=-161.0, held=[(100.0, 110.0)] * 3), "daily_loss_limit")  # 161 + 30 + 10
+        self.assertEqual(self.why(start=400.0), "daily_loss_limit")  # 10 USD > 2% ของ 400
 
 
 class Replay(unittest.TestCase):
@@ -108,11 +117,13 @@ class Replay(unittest.TestCase):
         bars = [Bar(start + 60 * i, *r, 1, 0.2) for i, r in enumerate(rows)] + [Bar(start + 60 * len(rows), 1, 1, 1, 1, 1, 0.2)]
         return replay(bars, [s or sig(t=start)], CFG, 10000.0, 100.0)
 
-    def test_targets_then_stop(self):
-        done, _ = self.run_bars([(99.8, 105.5, 99, 105), (105, 106, 89, 90)])
-        self.assertEqual([(leg.leg, reason) for leg, _, _, reason, _ in done], [("TP1", "tp"), ("TP2", "sl"), ("TP3", "sl")])
-        self.assertAlmostEqual(done[0][4], 4.9)    # เข้า 100.1 (slippage) ออก 105
-        self.assertAlmostEqual(done[1][4], -10.2)  # ออก 89.9
+    def test_one_order_per_signal_ends_at_tp3_or_the_stop(self):
+        done, _ = self.run_bars([(99.8, 105.5, 99, 105), (105, 106, 89, 90)])  # ผ่าน TP1 แล้วกลับมาโดน SL
+        self.assertEqual([(leg.leg, reason) for leg, _, _, reason, _ in done], [("TP3", "sl")])
+        self.assertAlmostEqual(done[0][4], -10.2)  # เข้า 100.1 (slippage) ออก 89.9
+        done, _ = self.run_bars([(99.8, 105.5, 99, 105), (105, 121, 104, 120)])
+        self.assertEqual([(leg.leg, reason) for leg, _, _, reason, _ in done], [("TP3", "tp")])
+        self.assertAlmostEqual(done[0][4], 19.9)
 
     def test_flat_at_the_configured_time(self):
         start = DAY0 + (20 * 60 + 29) * 60
@@ -188,42 +199,52 @@ class LiveBot(unittest.TestCase):
     def names(self):
         return [e for e, _ in self.events]
 
-    def test_opens_three_orders_with_one_stop_and_three_targets(self):
-        bot = self.bot()
-        bot.enter(sig())
-        self.assertEqual([(r["volume"], r["sl"], r["tp"], r["comment"]) for r in self.mt5.sent],
-                         [(0.01, 90.0, 105.0, "CTS:1:TP1"), (0.01, 90.0, 110.0, "CTS:1:TP2"), (0.01, 90.0, 120.0, "CTS:1:TP3")])
-        self.assertEqual([x.position_id for x in bot.legs], [501, 502, 503])
+    def enter_many(self, bot, sides, first=1):
+        for n, side in enumerate(sides, first):
+            self.mt5.now = T0 + 600 * n + 2
+            s = sig(side, 100.0 if side == LONG else 99.8, T0 + 600 * n)
+            s.number = n
+            bot.enter(s)
 
-    def test_second_signal_opens_without_touching_the_first(self):
+    def test_opens_one_order_with_the_third_target(self):
         bot = self.bot()
         bot.enter(sig())
-        self.mt5.now = T0 + 602
-        second = sig(SHORT, 99.8, T0 + 600)
-        second.number = 2
-        bot.enter(second)
+        self.assertEqual([(r["volume"], r["sl"], r["tp"], r["comment"]) for r in self.mt5.sent], [(0.01, 90.0, 120.0, "CTS:1:TP3")])
+        self.assertEqual([x.position_id for x in bot.legs], [501])
+
+    def test_four_signals_are_held_side_by_side_and_a_fifth_waits(self):
+        bot = self.bot()
+        self.enter_many(bot, [LONG, SHORT, LONG, LONG])
         bot.manage()
-        self.assertEqual([p.type for p in self.mt5.open], [0, 0, 0, 1, 1, 1])
-        self.assertEqual([r["comment"] for r in self.mt5.sent[3:]], ["CTS:2:TP1", "CTS:2:TP2", "CTS:2:TP3"])
-        self.assertEqual([x.number for x in bot.legs], [1, 1, 1, 2, 2, 2])
-        self.mt5.now = T0 + 1202
-        bot.enter(sig(t=T0 + 1200))  # BUY ชุดแรกยังเปิดอยู่
-        self.assertEqual((len(self.mt5.open), self.events[-1][1]["why"]), (6, "previous_set_open"))
+        self.assertEqual([p.type for p in self.mt5.open], [0, 1, 0, 0])
+        self.assertEqual([r["comment"] for r in self.mt5.sent], [f"CTS:{n}:TP3" for n in (1, 2, 3, 4)])
+        self.enter_many(bot, [SHORT], first=5)
+        self.assertEqual((len(self.mt5.open), self.events[-1][1]["why"]), (4, "max_open"))
+
+    def test_orders_left_by_the_three_order_version_are_still_managed(self):
+        self.bot().enter(sig())
+        path = self.dir / "state.json"
+        state = json.loads(path.read_text(encoding="utf-8"))
+        state["legs"][0].update(leg="TP1", tp=105.0)
+        path.write_text(json.dumps(state), encoding="utf-8")
+        self.mt5.finish(501, 105.0, FakeMT5.DEAL_REASON_TP)
+        self.bot().manage()
+        self.assertIn(",TP1,", (self.dir / "trades.csv").read_text(encoding="utf-8"))
 
     def test_same_signal_is_never_sent_twice_even_after_a_restart(self):
         self.bot().enter(sig())
         self.bot().enter(sig())
-        self.assertEqual(len(self.mt5.sent), 3)
+        self.assertEqual(len(self.mt5.sent), 1)
 
     def test_dry_run_sends_nothing(self):
         self.bot(send=False).enter(sig())
         self.assertEqual((self.mt5.sent, self.names()), ([], ["would_order"]))
 
-    def test_one_rejected_order_keeps_the_other_two(self):
-        self.mt5.fail = {2}
+    def test_a_rejected_order_is_not_recorded_and_the_next_signal_still_opens(self):
+        self.mt5.fail = {1}
         bot = self.bot()
-        bot.enter(sig())
-        self.assertEqual([x.leg for x in bot.legs], ["TP1", "TP3"])
+        self.enter_many(bot, [LONG, SHORT])
+        self.assertEqual([(x.number, x.position_id) for x in bot.legs], [(2, 502)])
 
     def test_no_entry_when_late_stopped_or_positions_cannot_be_read(self):
         self.mt5.now = T0 + 30
@@ -241,15 +262,14 @@ class LiveBot(unittest.TestCase):
 
     def test_each_closed_leg_is_recorded_once(self):
         bot = self.bot()
-        bot.enter(sig())
-        self.mt5.finish(501, 105.0, FakeMT5.DEAL_REASON_TP)
+        self.enter_many(bot, [LONG, LONG])
+        self.mt5.finish(501, 120.0, FakeMT5.DEAL_REASON_TP)
         bot.manage()
         bot.manage()
         self.mt5.finish(502, 90.0, FakeMT5.DEAL_REASON_SL)
-        self.mt5.finish(503, 90.0, FakeMT5.DEAL_REASON_SL)
         bot.manage()
         rows = (self.dir / "trades.csv").read_text(encoding="utf-8").splitlines()[1:]
-        self.assertEqual([(r.split(",")[4], r.split(",")[10]) for r in rows], [("TP1", "tp"), ("TP2", "sl"), ("TP3", "sl")])
+        self.assertEqual([(r.split(",")[2], r.split(",")[10]) for r in rows], [("1", "tp"), ("2", "sl")])
 
     def test_closes_everything_at_the_flat_time_and_only_its_own_trades(self):
         bot = self.bot()
@@ -257,7 +277,7 @@ class LiveBot(unittest.TestCase):
         self.mt5.open.append(NS(identifier=9, symbol="XAUUSDm", type=0, volume=0.01, price_open=100, sl=90, tp=0,
                                 time=int(self.mt5.now), magic=0, profit=0.0, swap=0.0))
         bot.manage()
-        self.assertEqual(len(self.mt5.open), 4)
+        self.assertEqual(len(self.mt5.open), 2)
         self.mt5.now = DAY0 + (20 * 60 + 45) * 60
         bot.manage()
         self.assertEqual([p.identifier for p in self.mt5.open], [9])

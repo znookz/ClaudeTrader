@@ -28,7 +28,7 @@ class Signal:
     sl: float
     targets: list[float]
     cost: float
-    number: int = 1  # สัญญาณที่ 1 หรือ 2 (เลขว่างที่น้อยที่สุดตอนเกิด)
+    number: int = 1  # สัญญาณที่ 1 ถึง max_open (เลขว่างที่น้อยที่สุดตอนเกิด)
     hits: int = 0
     active: bool = True
     hit_t: list[int] = field(default_factory=list)
@@ -75,11 +75,12 @@ def signals(bars: list[Bar], scfg: dict, ocfg: dict) -> list[Signal]:
         side = LONG if rsi > upper >= prev else SHORT if rsi < lower <= prev else 0
         if not side or (scfg["use_volume"] and bar.volume <= scfg["volume_level"] * average):
             continue
-        if any(s.side == side or not scfg["two_sides"] for s in active):  # ฝั่งเดียวกันยังไม่จบ = ข้าม
+        if len(active) >= scfg["max_open"]:  # ค้างเต็มแล้ว = ข้าม
             continue
+        used = {s.number for s in active}
         entry = bars[i + 1].open + (bar.spread if side == LONG else 0.0)
         out.append(Signal(side, bar.t, bars[i + 1].t, entry, entry - side * ocfg["sl"],
                           [entry + side * d for d in ocfg["targets"]], bar.spread,
-                          2 if any(s.number == 1 for s in active) else 1))
+                          next(n for n in range(1, scfg["max_open"] + 1) if n not in used)))
         active.append(out[-1])
     return out
