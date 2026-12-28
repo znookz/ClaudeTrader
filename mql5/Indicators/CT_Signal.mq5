@@ -458,14 +458,12 @@ void DrawBox(const int b, const datetime fill_to, const datetime right)
       Level(5 * b + 2 + k, Named(t, "TP" + (string)(k + 1)), t.opened, right, t.tp[k], ClrTP[k]);
   }
 
-//--- all open trades, or the newest finished one when none is open
+//--- open trades only: a finished one keeps its TP / SL marks but no box
 void DrawBoxes(const datetime now)
   {
    ObjectsDeleteAll(0, PREFIX + "z_");
    n_boxed = 0;
    int newer = MathMax(open_id[0], open_id[1]), older = MathMin(open_id[0], open_id[1]);
-   if(newer < 0)
-      newer = n_trades - 1;
    if(newer >= 0)
       boxed[n_boxed++] = newer;
    if(older >= 0)
@@ -478,16 +476,15 @@ void DrawBoxes(const datetime now)
    int bar = PeriodSeconds();
    box_scale = (int)ChartGetInteger(0, CHART_SCALE);
    int bar_px = 1 << box_scale;
-   Trade t = trades[newer];
    if(n_boxed == 1)
      {
-      box_right = MathMax(t.active ? now + 6 * bar : t.closed, t.opened + 20 * bar);
+      box_right = MathMax(now + 6 * bar, trades[newer].opened + 20 * bar);
       DrawBox(0, box_right, box_right);
       return;
      }
    datetime right = now + (40 / bar_px + 1) * bar;        // tags of the older trade stand right of the newer ones
    box_right = right + ((TAG_W + 8) / bar_px + 1) * bar;
-   DrawBox(1, t.opened, box_right);
+   DrawBox(1, trades[newer].opened, box_right);
    DrawBox(0, right, right);
   }
 
@@ -561,7 +558,14 @@ void DrawPanel(const bool full)
       panel.FillRectangle(218, mid - 6, 218 + (int)MathRound(90 * share), mid + 6, ColorToARGB(clr));
       Cell(360, mid, DoubleToString(100 * share, 1) + "%", clrWhite);
       if(k == 3)
+        {
+         string status = "";
+         for(int j = 0; j < 2; j++)
+            if(open_id[j] >= 0)
+               status += "  " + Named(trades[open_id[j]], trades[open_id[j]].side > 0 ? "BUY" : "SELL");
+         Cell(490, mid, (status == "") ? "รอสัญญาณใหม่" : (n_boxed == 1) ? "เปิดอยู่" + status : status, (status == "") ? clrSilver : clrWhite);
          continue;
+        }
       double average = share * target[k] - (1.0 - share) * InpSL;
       Cell(420, mid, DoubleToString(100 * InpSL / (InpSL + target[k]), 1) + "%", clrSilver);
       Cell(490, mid, (total > 0) ? StringFormat("%+.2f", average) : "-", (average > 0) ? ClrBuy : ClrSell);
