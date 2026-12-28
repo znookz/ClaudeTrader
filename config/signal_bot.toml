@@ -31,9 +31,9 @@ deviation_points = 200
 filling_modes = ["IOC", "FOK", "RETURN"]
 
 [risk]
-# บอทนี้ไม่ผ่าน risk-manager (config/risk.toml ให้เปิดได้ครั้งละ 1 ไม้) จึงส่งออเดอร์ไม่ได้จนกว่าผู้ใช้อนุมัติ
-# ผู้ใช้เท่านั้นที่เปลี่ยนเป็น true ได้
-approved_by_user = false
+# บอทนี้ไม่ผ่าน risk-manager (config/risk.toml ให้เปิดได้ครั้งละ 1 ไม้) จึงส่งออเดอร์ได้เมื่อผู้ใช้อนุมัติเท่านั้น
+# ผู้ใช้อนุมัติในแชท 2026-12-28 (demo, ครั้งละ 3 ไม้ x 0.01 lot, เพดานขาดทุน 2% ต่อวัน) · false = ล็อกอีกครั้ง
+approved_by_user = true
 # ขาดทุนของบอทนี้ในวันเดียว (ปิดแล้ว + ลอย) ถึง % นี้ของยอดต้นวัน = ปิดทุกไม้ของบอทและหยุดถึงวันใหม่ (UTC)
 # 2 = ค่าเดียวกับ max_daily_loss_pct ใน config/risk.toml
 daily_loss_limit_pct = 2.0

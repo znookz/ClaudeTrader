@@ -30,6 +30,7 @@ Agent definitions live in `.claude/agents/`. Skills live in `.claude/skills/`.
 - No hardcoded limits, symbols or timeframes in code; read them from `config/`.
 - Exception requested by the user (2026-12-23): `lab_bot/` (experimental, demo only) uses only its own limits in `config/lab_bot.toml` (fixed 0.01 lot, 10% daily loss). See `llm-docs/lab-bot-schema.md`.
 - Exception requested by the user (2026-12-23): `recovery_bot/` (demo only, later trades size up to win back losses, user accepts blow-ups) uses only `config/recovery_bot.toml`; no risk-manager approval. It must never run on a real account. See `llm-docs/recovery-bot-schema.md`.
+- Exception approved by the user (2026-12-28): `signal_bot/` (demo only, three 0.01-lot orders per CT_Signal signal) uses only its own limits in `config/signal_bot.toml` (2% daily loss); no risk-manager approval. See `llm-docs/signal-bot-schema.md`.
 - Secrets (API keys, account numbers) live only in `.env`. Never print or commit them.
 - No new dependencies without user instruction.
 - Backtest results are invalid unless spread, swap and slippage are modeled.
@@ -47,7 +48,7 @@ Routing, the path from strategy idea to demo bot, and hard stops: skill `team-wo
 - `bot/` execution bot
 - `handbook_bot/` separate bot for the handbook rules (dry_run/demo only; see `llm-docs/handbook-bot-schema.md`)
 - `recovery_bot/` experimental loss-recovery bot (one trade at a time) (demo only; see `llm-docs/recovery-bot-schema.md`)
-- `signal_bot/` follows the CT_Signal indicator, three orders per signal (demo only, order sending locked until the user approves; see `llm-docs/signal-bot-schema.md`)
+- `signal_bot/` follows the CT_Signal indicator, three orders per signal (demo only; see `llm-docs/signal-bot-schema.md`)
 - `tools/manual_journal/` read-only journal of the user's own MT5 trades, with risk alerts (see `llm-docs/manual-journal-schema.md`)
 - `journal/` trade logs and reviews
 - `config/` risk limits, symbols, timeframes
