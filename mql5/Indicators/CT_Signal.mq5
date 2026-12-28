@@ -52,7 +52,7 @@ input int    InpStatBars  = 50000;  // Bars in the statistics (0 = all)
 input int    InpMarks     = 15;     // Trades with TP / SL marks
 input bool   InpShowPanel = true;   // Show statistics panel
 input bool   InpFitBox    = true;   // Scale the chart to show SL and TP3
-input bool   InpAlert     = false;  // Popup alert on a new signal
+input bool   InpAlert     = true;   // Popup alert on a new signal
 
 #define PREFIX  "CT_Signal_"
 #define PANEL_W 500
@@ -80,6 +80,7 @@ Trade    trades[];
 int      n_trades, done, stats_from;
 datetime stats_start;
 datetime box_right;
+datetime alerted;               // newest bar already handled by the alert
 double   fit_top, fit_bottom;
 // running indicator values, updated once per closed bar
 double   avg_up, avg_down, rsi, rsi_prev;
@@ -110,6 +111,7 @@ int OnInit()
    done = -1;
    n_trades = 0;
    fit_top = fit_bottom = 0.0;
+   alerted = 0;
    return(INIT_SUCCEEDED);
   }
 
@@ -293,7 +295,6 @@ int OnCalculate(const int rates_total,
       stats_start = time[stats_from];
      }
 
-   int before = n_trades;
    for(int i = done + 1; i <= last; i++)
      {
       BuyBuffer[i] = EMPTY_VALUE;
@@ -325,13 +326,17 @@ int OnCalculate(const int rates_total,
    FitScale();
    ChartRedraw();
 
-   if(InpAlert && !full && n_trades > before)
+   // not tied to `full`: MT5 recalculates everything after a reconnect, and that signal must not be lost
+   datetime now = time[rates_total - 1];
+   if(InpAlert && alerted > 0 && now > alerted && n_trades > 0 && trades[n_trades - 1].opened == now)
      {
       Trade t = trades[n_trades - 1];
       Alert(_Symbol, " ", StringSubstr(EnumToString(_Period), 7), (t.side > 0) ? " BUY " : " SELL ",
             DoubleToString(t.entry, _Digits), "  SL ", DoubleToString(t.sl, _Digits),
-            "  TP1 ", DoubleToString(t.tp[0], _Digits));
+            "  TP1 ", DoubleToString(t.tp[0], _Digits), "  TP2 ", DoubleToString(t.tp[1], _Digits),
+            "  TP3 ", DoubleToString(t.tp[2], _Digits));
      }
+   alerted = now;                                         // the bar at loading time gives no alert
    return(rates_total);
   }
 
