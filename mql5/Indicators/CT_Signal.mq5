@@ -8,6 +8,8 @@
 //| is skipped while all numbers are in use.                         |
 //| On the timeframe of signal_bot only signals whose order the bot  |
 //| still holds stay open: the others give their number back.        |
+//| The SL line of the box is the SL of that order and moves with it;|
+//| the marks and hit rates keep using the original SL.              |
 //| signal_bot/engine.py repeats this rule: change both together.    |
 //| Entry = open of the next bar, spread included, slippage not.     |
 //| SL and TP inside the same bar count as SL.                       |
@@ -80,6 +82,7 @@ struct Trade
    double            signal_price;  // its low (buy) or high (sell)
    datetime          opened;
    double            entry, sl, cost;
+   double            stop;          // SL line of the box: the SL the order has at the broker now
    double            tp[3];
    int               hits;          // targets reached
    datetime          hit_time[3];
@@ -164,8 +167,8 @@ void FitScale()
       Trade t = trades[boxed[k]];
       if(t.opened <= iTime(_Symbol, _Period, start) && box_right >= iTime(_Symbol, _Period, first))
         {
-         top = MathMax(top, MathMax(t.sl, t.tp[2]));
-         bottom = MathMin(bottom, MathMin(t.sl, t.tp[2]));
+         top = MathMax(top, MathMax(t.entry, MathMax(t.stop, t.tp[2])));
+         bottom = MathMin(bottom, MathMin(t.entry, MathMin(t.stop, t.tp[2])));
         }
      }
    double pad = 0.06 * (top - bottom);
@@ -272,6 +275,7 @@ void OpenTrade(const int slot, const int side, const datetime signal_time, const
    t.cost = cost;
    t.entry = (side > 0) ? bid + cost : bid;
    t.sl = t.entry - side * InpSL;
+   t.stop = t.sl;
    t.tp[0] = t.entry + side * InpTP1;
    t.tp[1] = t.entry + side * InpTP2;
    t.tp[2] = t.entry + side * InpTP3;
@@ -302,6 +306,40 @@ void CheckExit(Trade &t, const datetime when, const double high, const double lo
      }
   }
 
+//--- number of the selected position if it is an order of signal_bot, else 0; comment = CTS:<number>:TP3
+int BotNumber()
+  {
+   if(PositionGetInteger(POSITION_MAGIC) != InpBotMagic || PositionGetString(POSITION_SYMBOL) != _Symbol)
+      return(0);
+   string part[];
+   int number = (StringSplit(PositionGetString(POSITION_COMMENT), ':', part) > 1) ? (int)StringToInteger(part[1]) : 0;
+   return((number < 1 || number > SLOTS) ? 0 : number);
+  }
+
+//--- the bot moves the SL inside a bar, so this runs on every tick; true = a line has to be drawn again
+bool FollowStops()
+  {
+   if(InpBotMagic <= 0 || _Period != InpBotPeriod)
+      return(false);
+   bool moved = false;
+   for(int p = PositionsTotal() - 1; p >= 0; p--)
+     {
+      int number = (PositionGetTicket(p) > 0) ? BotNumber() : 0;
+      int k = (number > 0) ? open_id[number - 1] : -1;
+      if(k < 0)
+         continue;
+      datetime at = (datetime)PositionGetInteger(POSITION_TIME);
+      if(at < trades[k].opened || at >= trades[k].opened + PeriodSeconds())
+         continue;                                        // number of another signal until the next bar
+      double sl = PositionGetDouble(POSITION_SL);
+      if(sl <= 0.0 || MathAbs(sl - trades[k].stop) < _Point / 2)
+         continue;
+      trades[k].stop = sl;
+      moved = true;
+     }
+   return(moved);
+  }
+
 //--- on the bot's timeframe the open signals are the ones whose order the bot holds at the broker
 void FollowBot(const int last, const datetime &time[], const double &open[], const double &high[], const double &low[],
                const int &spread[])
@@ -311,11 +349,8 @@ void FollowBot(const int last, const datetime &time[], const double &open[], con
    ArrayInitialize(open_id, -1);
    for(int p = PositionsTotal() - 1; p >= 0; p--)
      {
-      if(PositionGetTicket(p) == 0 || PositionGetInteger(POSITION_MAGIC) != InpBotMagic || PositionGetString(POSITION_SYMBOL) != _Symbol)
-         continue;
-      string part[];                                      // comment = CTS:<number>:TP3
-      int number = (StringSplit(PositionGetString(POSITION_COMMENT), ':', part) > 1) ? (int)StringToInteger(part[1]) : 0;
-      if(number < 1 || number > SLOTS || open_id[number - 1] >= 0)
+      int number = (PositionGetTicket(p) > 0) ? BotNumber() : 0;
+      if(number == 0 || open_id[number - 1] >= 0)
          continue;
       int side = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 1 : -1;
       datetime at = (datetime)PositionGetInteger(POSITION_TIME);
@@ -373,6 +408,11 @@ int OnCalculate(const int rates_total,
    bool full = (prev_calculated <= 0 || last < done);
    if(!full && last == done)
      {
+      if(FollowStops())
+        {
+         DrawBoxes(time[rates_total - 1]);
+         ChartRedraw();
+        }
       FitScale();                                         // price may leave the fixed scale inside a bar
       return(rates_total);
      }
@@ -416,6 +456,7 @@ int OnCalculate(const int rates_total,
    BuyBuffer[rates_total - 1] = EMPTY_VALUE;
    SellBuffer[rates_total - 1] = EMPTY_VALUE;
 
+   FollowStops();
    DrawMarks();
    DrawBoxes(time[rates_total - 1]);
    if(InpShowPanel)
@@ -515,15 +556,16 @@ void DrawBox(const int b, const datetime fill_to, const datetime right)
    string id = (string)b;
    if(fill_to > t.opened)
      {
-      Zone("sl" + id, t.opened, fill_to, t.entry, t.sl, C'60,22,28');
+      if(t.side * (t.entry - t.stop) > 0.0)               // SL at cost or better: nothing left to lose
+         Zone("sl" + id, t.opened, fill_to, t.entry, t.stop, C'60,22,28');
       Zone("tp1" + id, t.opened, fill_to, t.entry, t.tp[0], C'12,52,38');
       Zone("tp2" + id, t.opened, fill_to, t.tp[0], t.tp[1], C'18,34,72');
       Zone("tp3" + id, t.opened, fill_to, t.tp[1], t.tp[2], C'62,40,12');
      }
    Level(5 * b, Named(t, (t.side > 0) ? "BUY" : "SELL"), t.opened, right, t.entry, ClrEntry);
-   Level(5 * b + 1, Named(t, "SL"), t.opened, right, t.sl, ClrSL);
    for(int k = 0; k < 3; k++)
       Level(5 * b + 2 + k, Named(t, "TP" + (string)(k + 1)), t.opened, right, t.tp[k], ClrTP[k]);
+   Level(5 * b + 1, Named(t, "SL"), t.opened, right, t.stop, ClrSL);   // last: a moved SL covers the tag of the entry or TP1
   }
 
 //--- empty space at the right edge: InpMargin, or more while the price tags need it
