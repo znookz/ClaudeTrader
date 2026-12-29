@@ -13,7 +13,8 @@ from tools.data.config import REPO_ROOT
 from tools.execution.broker import MT5Broker
 from tools.execution.early_close import entries_blocked, must_be_flat
 
-from .book import DAY, Leg, append_leg, entry_block, free_number, minutes, replay, summarize, target_of, utc_minute
+from .book import (DAY, Leg, append_leg, entry_block, free_number, minutes, replay, signal_price, summarize, target_of,
+                   utc_minute)
 from .engine import LONG, WARMUP, Bar, Signal, signals
 from .exits import at_risk, check, protection, stage_at
 
@@ -169,12 +170,14 @@ class Live:
         self._save()  # บันทึกก่อนส่ง: ล้มกลางทางก็ไม่ส่งซ้ำ
         q = self.broker.quote(self.symbol)
         day_start, pnl = self.day_numbers()
+        held, legs = self.positions(), {x.position_id: x for x in self.legs}
         why = ("late" if now - sig.opened > self.cfg["run"]["max_entry_delay_seconds"]
                else "stop_file" if (self.dir / self.cfg["files"]["stop_file"]).exists()
                else "halted" if self.halted_day == int(now) // DAY
                else "early_close" if entries_blocked(now)
                else entry_block(self.cfg, now, sig, q.bid, q.ask,
-                                [at_risk(p.side, p.open_price, p.stop_price) for p in self.positions()],
+                                [at_risk(p.side, p.open_price, p.stop_price) for p in held],
+                                [(p.side, signal_price(self.cfg, legs[p.id]) if p.id in legs else p.open_price) for p in held],
                                 day_start, pnl, self.info.trade_contract_size))
         if why:
             self.log("skip", why=why, **plan)
@@ -205,7 +208,8 @@ class Live:
         self.new_signal()  # สัญญาณที่เกิดก่อนเปิดบอท = ไม่เข้า รอตัวถัดไป
         self.log("start", symbol=self.symbol, timeframe=self.cfg["run"]["timeframe"], lot=self.cfg["orders"]["lot"],
                  tp=self.cfg["orders"]["targets"][self.cfg["orders"]["target"] - 1], sl=self.cfg["orders"]["sl"],
-                 max_open=self.cfg["signal"]["max_open"], exits=self.cfg["exits"],
+                 max_open=self.cfg["signal"]["max_open"],
+                 opposite_between_tp=self.cfg["signal"]["opposite_between_tp"], exits=self.cfg["exits"],
                  daily_loss_limit_pct=self.cfg["risk"]["daily_loss_limit_pct"])
         while True:
             try:

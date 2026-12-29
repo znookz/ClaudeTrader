@@ -39,6 +39,14 @@ class Signal:
     out: float = 0.0
 
 
+def opposite_ok(scfg: dict, ocfg: dict, side: int, price: float, held: list[tuple[int, float]]) -> bool:
+    """held = (ฝั่ง, ราคาของสัญญาณ) ของไม้ที่ค้างอยู่ · ไม้สวนทางเข้าได้เมื่อราคาเข้าอยู่ระหว่าง TP1 ถึง TP2
+    ของทุกไม้ฝั่งตรงข้าม (ราคาเข้าของไม้ใหม่ = ราคาฝั่งปิดของไม้เดิมพอดี) · ฝั่งเดียวกันไม่จำกัด"""
+    tp1, tp2 = ocfg["targets"][:2]
+    return not scfg["opposite_between_tp"] or all(
+        s == side or tp1 - 1e-6 <= s * (price - entry) <= tp2 + 1e-6 for s, entry in held)
+
+
 def check_exit(s: Signal, bar: Bar, near: float | None = None) -> None:
     """แท่งเป็นราคา bid: Buy ปิดที่ bid, Sell ปิดที่ ask · แตะ SL กับ TP ในแท่งเดียว = SL
     near = [exits] near_tp3 (None = ถือถึง TP3 หรือ SL เดิม) · แท่งที่เพิ่งเลื่อนขั้นดูราคาปิดของแท่ง เหมือน replay"""
@@ -71,7 +79,7 @@ def check_exit(s: Signal, bar: Bar, near: float | None = None) -> None:
 
 def signals(bars: list[Bar], scfg: dict, ocfg: dict, every: bool = False, xcfg: dict | None = None) -> list[Signal]:
     """แท่งสุดท้ายคือแท่งที่ยังไม่ปิด (ใช้แค่เวลากับราคาเปิด) · สัญญาณใหม่คือตัวที่ opened == bars[-1].t
-    every = True: ไม่ข้ามสัญญาณเพราะตัวเก่าค้างเต็ม (บอทนับช่องจากไม้ที่ถือจริงเอง)
+    every = True: ไม่ข้ามสัญญาณเพราะตัวเก่าที่ค้างอยู่ (เต็ม หรือสวนทางใกล้เกินไป) บอทตรวจกับไม้ที่ถือจริงเอง
     xcfg = [exits]: สัญญาณจบตามกฎหลัง TP2 เหมือนตารางของอินดิเคเตอร์ (None = ถือถึง TP3 หรือ SL)"""
     near = xcfg["near_tp3"] if xcfg and xcfg["enabled"] else None
     period, n_vol = scfg["rsi_period"], scfg["volume_bars"]
@@ -100,8 +108,10 @@ def signals(bars: list[Bar], scfg: dict, ocfg: dict, every: bool = False, xcfg: 
             continue
         if not every and len(active) >= scfg["max_open"]:  # ค้างเต็มแล้ว = ข้าม
             continue
-        used = {s.number for s in active}
         entry = bars[i + 1].open + (bar.spread if side == LONG else 0.0)
+        if not every and not opposite_ok(scfg, ocfg, side, entry, [(s.side, s.entry) for s in active]):
+            continue
+        used = {s.number for s in active}
         out.append(Signal(side, bar.t, bars[i + 1].t, entry, entry - side * ocfg["sl"],
                           [entry + side * d for d in ocfg["targets"]], bar.spread,
                           next(n for n in count(1) if n not in used)))

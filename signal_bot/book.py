@@ -6,7 +6,7 @@ from pathlib import Path
 
 from lab_bot.book import minutes, utc_minute
 
-from .engine import LONG, Bar, Signal
+from .engine import LONG, Bar, Signal, opposite_ok
 from .exits import at_risk, protection, stage_at
 
 DAY = 86400
@@ -40,9 +40,15 @@ def target_of(cfg: dict, sig: Signal) -> tuple[str, float]:
     return f"TP{n}", sig.targets[n - 1]
 
 
+def signal_price(cfg: dict, leg: Leg) -> float:
+    """ราคาของสัญญาณ (เส้นเข้าบนกราฟ) ไม่ใช่ราคาที่ได้จริง · leg.sl คือ SL แรกเสมอ"""
+    return leg.sl + leg.side * cfg["orders"]["sl"]
+
+
 def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held: list[float],
-                day_start: float, day_pnl: float, contract: float) -> str:
-    """เหตุผลที่ห้ามเข้า ("" = เข้าได้) · held = ระยะที่ยังขาดทุนได้ของไม้ที่บอทถืออยู่ (exits.at_risk)"""
+                sides: list[tuple[int, float]], day_start: float, day_pnl: float, contract: float) -> str:
+    """เหตุผลที่ห้ามเข้า ("" = เข้าได้) · held = ระยะที่ยังขาดทุนได้ของไม้ที่บอทถืออยู่ (exits.at_risk)
+    sides = (ฝั่ง, ราคาของสัญญาณ) ของไม้เดียวกันนั้น"""
     r, o = cfg["risk"], cfg["orders"]
     if utc_minute(now) > minutes(r["last_entry_utc"]):
         return "session"
@@ -50,6 +56,8 @@ def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held
         return "spread"
     if len(held) >= cfg["signal"]["max_open"]:
         return "max_open"
+    if not opposite_ok(cfg["signal"], o, sig.side, sig.entry, sides):  # ราคาของสัญญาณ = ตัดสินเหมือนกราฟเสมอ
+        return "opposite"
     price = ask if sig.side == LONG else bid
     if abs(price - sig.entry) > o["max_entry_gap"]:
         return "price_moved"
@@ -109,8 +117,9 @@ def replay(bars: list[Bar], sigs: list[Signal], cfg: dict, balance: float, contr
         sig = by_open.get(bar.t)
         if sig:
             held = [at_risk(x.side, x.entry, protection(cfg, x)[0]) for x in legs]
-            why = "halted" if halted else entry_block(cfg, bar.t, sig, bar.open, bar.open + bar.spread, held, day_start,
-                                                      balance - day_start, contract)
+            sides = [(x.side, signal_price(cfg, x)) for x in legs]
+            why = "halted" if halted else entry_block(cfg, bar.t, sig, bar.open, bar.open + bar.spread, held, sides,
+                                                      day_start, balance - day_start, contract)
             if why:
                 blocked[why] = blocked.get(why, 0) + 1
             else:
