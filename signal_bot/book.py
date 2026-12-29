@@ -7,6 +7,7 @@ from pathlib import Path
 from lab_bot.book import minutes, utc_minute
 
 from .engine import LONG, Bar, Signal
+from .exits import at_risk, protection, stage_at
 
 DAY = 86400
 COLUMNS = ["signal_utc", "open_utc", "number", "side", "leg", "entry", "sl", "tp", "close_utc", "exit", "reason", "pnl_usd"]
@@ -23,6 +24,8 @@ class Leg:
     tp: float
     number: int = 1
     position_id: int = 0
+    stage: int = 0  # ขั้นของกฎใน exits.py
+    why: str = ""  # เหตุผลที่บอทปิดเองตามกฎนั้น
 
 
 def free_number(cfg: dict, legs: list[Leg]) -> int:
@@ -37,9 +40,9 @@ def target_of(cfg: dict, sig: Signal) -> tuple[str, float]:
     return f"TP{n}", sig.targets[n - 1]
 
 
-def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held: list[tuple[float, float]],
+def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held: list[float],
                 day_start: float, day_pnl: float, contract: float) -> str:
-    """เหตุผลที่ห้ามเข้า ("" = เข้าได้) · held = (ราคาเปิด, SL) ของไม้ที่บอทถืออยู่"""
+    """เหตุผลที่ห้ามเข้า ("" = เข้าได้) · held = ระยะที่ยังขาดทุนได้ของไม้ที่บอทถืออยู่ (exits.at_risk)"""
     r, o = cfg["risk"], cfg["orders"]
     if utc_minute(now) > minutes(r["last_entry_utc"]):
         return "session"
@@ -50,8 +53,7 @@ def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held
     price = ask if sig.side == LONG else bid
     if abs(price - sig.entry) > o["max_entry_gap"]:
         return "price_moved"
-    # ไม้ที่ไม่มี SL นับเสี่ยงไม่จำกัด ให้บล็อกไม้ใหม่
-    distance = sum(abs(entry - sl) if sl else float("inf") for entry, sl in held) + abs(price - sig.sl)
+    distance = sum(held) + abs(price - sig.sl)  # ไม้ที่ไม่มี SL = ไม่จำกัด ให้บล็อกไม้ใหม่
     if max(-day_pnl, 0.0) + distance * o["lot"] * contract > day_start * r["daily_loss_limit_pct"] / 100:
         return "daily_loss_limit"
     return ""
@@ -72,8 +74,10 @@ def append_leg(path: Path, leg: Leg, close_t: float, price: float, reason: str, 
                     round(pnl, 2)])
 
 
-def replay(bars: list[Bar], sigs: list[Signal], cfg: dict, balance: float, contract: float) -> tuple[list[tuple], dict]:
+def replay(bars: list[Bar], sigs: list[Signal], cfg: dict, balance: float, contract: float,
+           worst_case: bool = False) -> tuple[list[tuple], dict]:
     """จำลองบอทบนแท่งย้อนหลัง: Spread ของแท่ง + slippage, SL ก่อน TP, ปิดหมดตอน flat
+    แท่งที่เพิ่งถึง TP2 หรือใกล้ TP3 บอกไม่ได้ว่าย่อก่อนหรือหลัง: ปกติดูราคาปิดของแท่ง, worst_case = ย่อทีหลังเสมอ
     คืน ([(leg, close_t, price, reason, pnl)], {เหตุผลที่ไม่เข้า: จำนวน})"""
     r, slip = cfg["risk"], cfg["replay"]["slippage"]
     units = cfg["orders"]["lot"] * contract
@@ -104,9 +108,9 @@ def replay(bars: list[Bar], sigs: list[Signal], cfg: dict, balance: float, contr
                 close(leg, bar.t, market(leg, bar, bar.open), "flat")
         sig = by_open.get(bar.t)
         if sig:
-            why = "halted" if halted else entry_block(cfg, bar.t, sig, bar.open, bar.open + bar.spread,
-                                                      [(x.entry, x.sl) for x in legs], day_start, balance - day_start,
-                                                      contract)
+            held = [at_risk(x.side, x.entry, protection(cfg, x)[0]) for x in legs]
+            why = "halted" if halted else entry_block(cfg, bar.t, sig, bar.open, bar.open + bar.spread, held, day_start,
+                                                      balance - day_start, contract)
             if why:
                 blocked[why] = blocked.get(why, 0) + 1
             else:
@@ -116,11 +120,18 @@ def replay(bars: list[Bar], sigs: list[Signal], cfg: dict, balance: float, contr
         for leg in list(legs):
             cost = 0.0 if leg.side == LONG else bar.spread
             worst, best = (bar.low, bar.high) if leg.side == LONG else (bar.high + cost, bar.low + cost)
-            if leg.side * (worst - leg.sl) <= 0:
-                gap = min if leg.side == LONG else max  # เปิดแท่งเลย SL ไปแล้ว = ได้ราคาเปิด
-                close(leg, bar.t, gap(bar.open + cost, leg.sl) - leg.side * slip, "sl")
+            stop, back = protection(cfg, leg)
+            out = stop if back is None else back
+            if leg.side * (worst - out) <= 0:
+                gap = min if leg.side == LONG else max  # เปิดแท่งเลยจุดออกไปแล้ว = ได้ราคาเปิด
+                close(leg, bar.t, gap(bar.open + cost, out) - leg.side * slip, "sl" if back is None else f"back_tp{leg.stage}")
             elif leg.side * (best - leg.tp) >= 0:
                 close(leg, bar.t, leg.tp, "tp")
+            elif stage_at(cfg, leg, best) > leg.stage:
+                leg.stage = stage_at(cfg, leg, best)
+                back = protection(cfg, leg)[1]
+                if leg.side * ((worst if worst_case else bar.close + cost) - back) <= 0:
+                    close(leg, bar.t, back - leg.side * slip, f"back_tp{leg.stage}")
         floating = sum((bar.close + (bar.spread if x.side != LONG else 0.0) - x.entry) * x.side * units for x in legs)
         if not halted and day_start - balance - floating >= day_start * r["daily_loss_limit_pct"] / 100:
             halted = True

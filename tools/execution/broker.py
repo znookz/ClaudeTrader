@@ -73,6 +73,7 @@ class Broker(Protocol):
     def pending_orders(self, symbol: str, magic: int) -> list[PendingOrder]: ...
     def cancel_order(self, order_id: int) -> OrderResult: ...
     def close_position(self, position: Position, deviation: int) -> OrderResult: ...
+    def move_stop(self, position: Position, stop_price: float) -> OrderResult: ...
     def closed_deal_summary(self, position_id: int) -> DealSummary | None: ...
 
 
@@ -202,6 +203,18 @@ class MT5Broker:
             "position": position.id, "price": quote.bid if position.side == 1 else quote.ask,
             "deviation": deviation, "type_time": mt5.ORDER_TIME_GTC,
         })
+
+    def move_stop(self, position, stop_price):
+        """SL だけを動かす。TP は現在の値を送り直す（送らないと消える）。"""
+        mt5 = self.mt5
+        now = next((p for p in mt5.positions_get(symbol=position.symbol) or () if p.identifier == position.id), None)
+        if now is None:
+            return OrderResult(False, "position がない")
+        result = mt5.order_send({"action": mt5.TRADE_ACTION_SLTP, "symbol": position.symbol, "position": position.id,
+                                 "sl": round(stop_price, mt5.symbol_info(position.symbol).digits), "tp": now.tp})
+        if result is None:
+            return OrderResult(False, f"order_send が None: {mt5.last_error()}")
+        return OrderResult(result.retcode == mt5.TRADE_RETCODE_DONE, f"retcode={result.retcode} {result.comment}")
 
     def closed_deal_summary(self, position_id):
         mt5 = self.mt5

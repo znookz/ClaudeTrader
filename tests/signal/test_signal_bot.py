@@ -11,6 +11,7 @@ from types import SimpleNamespace as NS
 from signal_bot.__main__ import CONFIG, Live
 from signal_bot.book import entry_block, replay
 from signal_bot.engine import LONG, SHORT, Bar, Signal, check_exit, signals
+from signal_bot.exits import at_risk, check
 
 CFG = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
 DAY0 = 1_790_000_000 // 86400 * 86400  # 00:00 UTC
@@ -107,22 +108,24 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.why(), "")
         self.assertEqual(self.why(now=DAY0 + (20 * 60 + 31) * 60), "session")
         self.assertEqual(self.why(bid=99.0), "spread")
-        self.assertEqual(self.why(held=[(100.0, 90.0)] * 3), "")
-        self.assertEqual(self.why(held=[(100.0, 90.0)] * 4), "max_open")
-        self.assertEqual(self.why(held=[(100.0, 0.0)]), "daily_loss_limit")  # ไม้ไม่มี SL
+        self.assertEqual(self.why(held=[10.0] * 3), "")
+        self.assertEqual(self.why(held=[10.0] * 4), "max_open")
+        self.assertEqual(self.why(held=[at_risk(LONG, 100.0, 0.0)]), "daily_loss_limit")  # ไม้ไม่มี SL
         self.assertEqual(self.why(bid=101.4, ask=101.6), "price_moved")
 
     def test_daily_limit_counts_the_risk_of_open_orders_and_the_new_one(self):
         self.assertEqual(self.why(pnl=-189.0), "")  # 189 + 10 < 200
         self.assertEqual(self.why(pnl=-191.0), "daily_loss_limit")
-        self.assertEqual(self.why(pnl=-161.0, held=[(100.0, 110.0)] * 3), "daily_loss_limit")  # 161 + 30 + 10
+        self.assertEqual(self.why(pnl=-161.0, held=[at_risk(SHORT, 100.0, 110.0)] * 3), "daily_loss_limit")  # 161 + 30 + 10
         self.assertEqual(self.why(start=400.0), "daily_loss_limit")  # 10 USD > 2% ของ 400
+        # SL อยู่ที่ทุนหรือดีกว่า = ไม่มีความเสี่ยงเหลือ
+        self.assertEqual(self.why(pnl=-185.0, held=[at_risk(LONG, 100.0, 105.0), at_risk(SHORT, 100.0, 100.0)]), "")
 
 
 class Replay(unittest.TestCase):
-    def run_bars(self, rows, s=None, start=T0):
+    def run_bars(self, rows, s=None, start=T0, cfg=CFG, **more):
         bars = [Bar(start + 60 * i, *r, 1, 0.2) for i, r in enumerate(rows)] + [Bar(start + 60 * len(rows), 1, 1, 1, 1, 1, 0.2)]
-        return replay(bars, [s or sig(t=start)], CFG, 10000.0, 100.0)
+        return replay(bars, [s or sig(t=start)], cfg, 10000.0, 100.0, **more)
 
     def test_one_order_per_signal_ends_at_tp3_or_the_stop(self):
         done, _ = self.run_bars([(99.8, 105.5, 99, 105), (105, 106, 89, 90)])  # ผ่าน TP1 แล้วกลับมาโดน SL
@@ -131,6 +134,42 @@ class Replay(unittest.TestCase):
         done, _ = self.run_bars([(99.8, 105.5, 99, 105), (105, 121, 104, 120)])
         self.assertEqual([(leg.leg, reason) for leg, _, _, reason, _ in done], [("TP3", "tp")])
         self.assertAlmostEqual(done[0][4], 19.9)
+
+    def ends(self, rows, s=None, **more):
+        done, _ = self.run_bars(rows, s, **more)
+        return [(reason, round(pnl, 6)) for _, _, _, reason, pnl in done]
+
+    def test_after_tp2_a_pullback_to_tp1_closes(self):
+        up = (99.8, 110.5, 99, 110)
+        self.assertEqual(self.ends([up, (110, 111, 104.9, 108)]), [("back_tp1", 4.8)])  # เข้า 100.1 ออก 104.9
+        self.assertEqual(self.ends([up, (110, 111, 105.1, 108), (108, 121, 107, 120)]), [("tp", 19.9)])
+        self.assertEqual(self.ends([up, (103, 104, 102, 103)]), [("back_tp1", 2.8)])  # เปิดข้ามจุดปิด = ได้ราคาเปิด
+        self.assertEqual(self.ends([(99.8, 109.9, 99, 109), (109, 109, 89, 90)]), [("sl", -10.2)])  # ไม่ถึง TP2
+
+    def test_near_tp3_a_pullback_to_tp2_closes(self):
+        up = (99.8, 117.5, 99, 117)
+        self.assertEqual(self.ends([up, (117, 118, 109.9, 112)]), [("back_tp2", 9.8)])
+        self.assertEqual(self.ends([(99.8, 117.4, 99, 117), (117, 117.4, 109.9, 112), (112, 113, 104, 105)]), [("back_tp1", 4.8)])
+
+    def test_short_side_of_the_exit_rule_uses_the_ask(self):
+        s = sig(SHORT)
+        self.assertEqual(self.ends([(100, 100.5, 89.7, 90), (90, 94.7, 89, 92), (92, 94.8, 91, 93)], s), [("back_tp1", 4.8)])
+
+    def test_the_bar_that_reaches_a_target_is_read_by_its_close_or_as_the_worst_case(self):
+        row = [(99.8, 110.5, 99, 109), (109, 121, 108, 120)]  # ต่ำสุด 99 อาจเกิดก่อนถึง TP2
+        self.assertEqual(self.ends(row)[0][0], "tp")
+        self.assertEqual(self.ends(row, worst_case=True)[0][0], "back_tp1")
+        self.assertEqual(self.ends([(99.8, 110.5, 99, 104.5), (104.5, 121, 104, 120)])[0][0], "back_tp1")
+
+    def test_rule_switched_off_holds_to_tp3_or_the_stop(self):
+        off = {**CFG, "exits": {**CFG["exits"], "enabled": False}}
+        rows = [(99.8, 118, 99, 117), (117, 117, 89, 90)]
+        self.assertEqual(self.ends(rows, cfg=off), [("sl", -10.2)])
+
+    def test_near_tp3_must_lie_between_tp2_and_tp3(self):
+        for near in (10.0, 20.0, 5.0):
+            with self.assertRaises(SystemExit):
+                check({**CFG, "exits": {**CFG["exits"], "near_tp3": near}})
 
     def test_only_held_orders_use_a_number(self):
         bars = walk(6000)
@@ -159,6 +198,7 @@ class FakeMT5:
     """บัญชี hedging จำลอง: เลขไม้ = เลขออเดอร์, ทุกไม้เปิดในวินาทีเดียวกัน"""
     ACCOUNT_TRADE_MODE_DEMO, TRADE_RETCODE_DONE, TRADE_RETCODE_INVALID_FILL = 0, 10009, 10030
     ORDER_TYPE_BUY, ORDER_TYPE_SELL, POSITION_TYPE_BUY, TRADE_ACTION_DEAL, ORDER_TIME_GTC = 0, 1, 0, 1, 0
+    TRADE_ACTION_SLTP = 6
     ORDER_FILLING_IOC, ORDER_FILLING_FOK, ORDER_FILLING_RETURN = 1, 0, 2
     DEAL_ENTRY_IN, DEAL_ENTRY_OUT, DEAL_REASON_SL, DEAL_REASON_TP = 0, 1, 4, 5
 
@@ -193,6 +233,10 @@ class FakeMT5:
         self.sent.append(r)
         if len(self.sent) in self.fail:
             return NS(retcode=10004, comment="requote", price=0.0, order=0)
+        if r["action"] == self.TRADE_ACTION_SLTP:
+            p = next(x for x in self.open if x.identifier == r["position"])
+            p.sl, p.tp = r["sl"], r.get("tp", 0.0)  # ไม่ส่ง TP ไปด้วย = TP หาย
+            return NS(retcode=10009, comment="", price=0.0, order=0)
         if "position" in r:
             self.finish(r["position"], r["price"], 0)
             return NS(retcode=10009, comment="", price=r["price"], order=999)
@@ -308,6 +352,105 @@ class LiveBot(unittest.TestCase):
         bot.manage()
         rows = (self.dir / "trades.csv").read_text(encoding="utf-8").splitlines()[1:]
         self.assertEqual([(r.split(",")[2], r.split(",")[10]) for r in rows], [("1", "tp"), ("2", "sl")])
+
+    def price(self, bot, bid):
+        self.mt5.bid, self.mt5.ask = bid, bid + 0.2
+        bot.manage()
+
+    def levels(self):
+        return [(p.sl, p.tp) for p in self.mt5.open]
+
+    def last_reason(self):
+        return (self.dir / "trades.csv").read_text(encoding="utf-8").splitlines()[-1].split(",")[10]
+
+    def test_tp2_moves_the_stop_to_cost_and_a_pullback_to_tp1_closes(self):
+        bot = self.bot()
+        self.mt5.ask = 100.3  # ได้ราคาแย่กว่าสัญญาณ 0.3 · ทุน = ราคาที่ได้จริง
+        bot.enter(sig())
+        self.price(bot, 109.9)
+        self.assertEqual(self.levels(), [(90.0, 120.0)])
+        self.price(bot, 110.0)
+        self.assertEqual(self.levels(), [(100.3, 120.0)])
+        self.price(bot, 105.1)
+        self.assertEqual((len(self.mt5.open), len(self.mt5.sent)), (1, 2))  # ไม่ส่งซ้ำ
+        self.price(bot, 105.0)
+        self.assertEqual(self.mt5.open, [])
+        bot.manage()
+        self.assertEqual((self.last_reason(), bot.legs), ("back_tp1", []))
+
+    def test_near_tp3_moves_the_stop_to_tp1_and_a_pullback_to_tp2_closes(self):
+        bot = self.bot()
+        bot.enter(sig())
+        for bid in (110.0, 117.4):
+            self.price(bot, bid)
+            self.assertEqual(self.levels(), [(100.0, 120.0)])
+        self.price(bot, 117.5)
+        self.assertEqual(self.levels(), [(105.0, 120.0)])
+        self.price(bot, 110.1)
+        self.assertEqual(len(self.mt5.open), 1)
+        self.price(bot, 110.0)
+        bot.manage()
+        self.assertEqual((self.mt5.open, self.last_reason()), ([], "back_tp2"))
+
+    def test_the_exit_rule_of_a_sell_uses_the_ask(self):
+        bot = self.bot()
+        s = sig(SHORT, 99.8)
+        bot.enter(s)
+        self.price(bot, 89.7)  # ask 89.9 ยังไม่ถึง TP2 = 89.8
+        self.assertEqual(self.levels(), [(109.8, 79.8)])
+        self.price(bot, 89.6)
+        self.assertEqual(self.levels(), [(99.8, 79.8)])
+        self.price(bot, 94.5)
+        self.assertEqual(len(self.mt5.open), 1)
+        self.price(bot, 94.6)
+        self.assertEqual(self.mt5.open, [])
+
+    def test_a_rejected_stop_move_is_tried_again_and_the_pullback_still_closes(self):
+        self.mt5.fail = {2, 3}
+        bot = self.bot()
+        bot.enter(sig())
+        self.price(bot, 110.0)
+        self.assertEqual(self.levels(), [(90.0, 120.0)])
+        self.price(bot, 108.0)  # ต่ำกว่า TP2 แล้ว แต่ขั้นไม่ถอย
+        self.price(bot, 108.0)
+        self.assertEqual(self.levels(), [(100.0, 120.0)])
+        self.mt5.fail = {5}
+        self.price(bot, 105.0)
+        self.assertEqual(len(self.mt5.open), 1)
+        self.price(bot, 105.0)
+        self.assertEqual(self.mt5.open, [])
+
+    def test_a_better_stop_set_by_hand_is_kept(self):
+        bot = self.bot()
+        bot.enter(sig())
+        self.mt5.open[0].sl = 103.0
+        self.price(bot, 110.0)
+        self.assertEqual(self.levels(), [(103.0, 120.0)])
+
+    def test_the_stage_survives_a_restart(self):
+        bot = self.bot()
+        bot.enter(sig())
+        self.price(bot, 110.0)
+        self.price(self.bot(), 105.0)
+        self.assertEqual(self.mt5.open, [])
+
+    def test_a_moved_stop_that_is_hit_is_recorded_as_such(self):
+        bot = self.bot()
+        bot.enter(sig())
+        self.price(bot, 110.0)
+        self.mt5.finish(501, 100.0, FakeMT5.DEAL_REASON_SL)
+        bot.manage()
+        self.assertEqual(self.last_reason(), "sl_moved")
+
+    def test_orders_saved_before_the_exit_rule_existed_get_it_too(self):
+        self.bot().enter(sig())
+        path = self.dir / "state.json"
+        state = json.loads(path.read_text(encoding="utf-8"))
+        for key in ("stage", "why"):
+            del state["legs"][0][key]
+        path.write_text(json.dumps(state), encoding="utf-8")
+        self.price(self.bot(), 110.0)
+        self.assertEqual(self.levels(), [(100.0, 120.0)])
 
     def test_closes_everything_at_the_flat_time_and_only_its_own_trades(self):
         bot = self.bot()

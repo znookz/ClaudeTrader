@@ -15,6 +15,7 @@ from tools.execution.early_close import entries_blocked, must_be_flat
 
 from .book import DAY, Leg, append_leg, entry_block, free_number, minutes, replay, summarize, target_of, utc_minute
 from .engine import LONG, WARMUP, Bar, Signal, signals
+from .exits import at_risk, check, protection, stage_at
 
 CONFIG = REPO_ROOT / "config" / "signal_bot.toml"
 FILES = {"demo": "trades.csv", "replay": "replay_trades.csv"}
@@ -31,6 +32,7 @@ def rates(mt5, cfg: dict, count: int, point: float) -> list[Bar]:
 
 class Live:
     def __init__(self, cfg: dict, mt5, send: bool, clock=time.time, folder=None):
+        check(cfg)
         self.cfg, self.mt5, self.send, self.clock = cfg, mt5, send, clock  # Server ของ Exness เป็น UTC (config/market.toml)
         run = cfg["run"]
         self.symbol, self.magic = run["symbol"], run["magic"]
@@ -91,7 +93,7 @@ class Live:
         return day_start, pnl
 
     def manage(self) -> None:
-        """บันทึกไม้ที่ปิดแล้ว, ปิดตอน flat / ข้ามวัน / ถึงเพดานขาดทุน"""
+        """บันทึกไม้ที่ปิดแล้ว, ปิดตอน flat / ข้ามวัน / ถึงเพดานขาดทุน, ดูแลไม้ที่ถึง TP2"""
         positions = self.positions()
         live_ids = {p.id for p in positions}
         for leg in [x for x in self.legs if x.position_id not in live_ids]:
@@ -99,7 +101,7 @@ class Live:
             if d is None:
                 continue
             pnl = d.profit + d.swap + d.commission
-            reason = {"stop": "sl", "target": "tp"}.get(d.exit_reason, "closed")
+            reason = {"stop": "sl_moved" if leg.stage else "sl", "target": "tp"}.get(d.exit_reason, leg.why or "closed")
             append_leg(self.dir / FILES["demo"], leg, d.exit_time.timestamp(), d.exit_price, reason, pnl)
             self.legs.remove(leg)
             self._save()
@@ -114,10 +116,36 @@ class Live:
             self._save()
             self.log("daily_limit", day_start=round(day_start, 2), pnl=round(pnl, 2))
         flat = utc_minute(now) >= minutes(self.cfg["risk"]["flat_utc"]) or must_be_flat(now)
+        legs = {x.position_id: x for x in self.legs}
         for p in positions:
             if flat or self.halted_day == day or int(p.open_time.timestamp()) // DAY < day:
                 res = self.broker.close_position(p, self.cfg["orders"]["deviation_points"])
                 self.log("close", position=p.id, ok=res.ok, message=res.message)
+            elif p.id in legs:
+                self.protect(legs[p.id], p)
+
+    def protect(self, leg: Leg, p) -> None:
+        """กฎใน exits.py · ส่งไม่สำเร็จ = ลองใหม่รอบหน้า (เทียบกับ SL จริงที่โบรกเกอร์ทุกครั้ง)"""
+        q = self.broker.quote(self.symbol)
+        price = q.bid if leg.side == LONG else q.ask
+        stage = stage_at(self.cfg, leg, price)
+        if stage > leg.stage:
+            leg.stage = stage
+            self._save()
+        stop, back = protection(self.cfg, leg)
+        if back is None:
+            return
+        if leg.side * (price - back) <= 0:
+            res = self.broker.close_position(p, self.cfg["orders"]["deviation_points"])
+            self.log("close", position=p.id, ok=res.ok, message=res.message, why=f"back_tp{leg.stage}", number=leg.number)
+            if res.ok:
+                leg.why = f"back_tp{leg.stage}"
+                self._save()
+            return
+        stop = round(stop, self.info.digits)
+        if not p.stop_price or leg.side * (stop - p.stop_price) > self.info.point / 2:  # SL เลื่อนไปทางกำไรเท่านั้น
+            res = self.broker.move_stop(p, stop)
+            self.log("move_sl", position=p.id, ok=res.ok, message=res.message, stage=leg.stage, number=leg.number, sl=stop)
 
     def new_signal(self) -> Signal | None:
         """สัญญาณที่เพิ่งเกิดตอนแท่งล่าสุดปิด (None = ไม่มีแท่งใหม่หรือไม่มีสัญญาณ)"""
@@ -145,7 +173,8 @@ class Live:
                else "stop_file" if (self.dir / self.cfg["files"]["stop_file"]).exists()
                else "halted" if self.halted_day == int(now) // DAY
                else "early_close" if entries_blocked(now)
-               else entry_block(self.cfg, now, sig, q.bid, q.ask, [(p.open_price, p.stop_price) for p in self.positions()],
+               else entry_block(self.cfg, now, sig, q.bid, q.ask,
+                                [at_risk(p.side, p.open_price, p.stop_price) for p in self.positions()],
                                 day_start, pnl, self.info.trade_contract_size))
         if why:
             self.log("skip", why=why, **plan)
@@ -176,7 +205,7 @@ class Live:
         self.new_signal()  # สัญญาณที่เกิดก่อนเปิดบอท = ไม่เข้า รอตัวถัดไป
         self.log("start", symbol=self.symbol, timeframe=self.cfg["run"]["timeframe"], lot=self.cfg["orders"]["lot"],
                  tp=self.cfg["orders"]["targets"][self.cfg["orders"]["target"] - 1], sl=self.cfg["orders"]["sl"],
-                 max_open=self.cfg["signal"]["max_open"],
+                 max_open=self.cfg["signal"]["max_open"], exits=self.cfg["exits"],
                  daily_loss_limit_pct=self.cfg["risk"]["daily_loss_limit_pct"])
         while True:
             try:
@@ -196,6 +225,7 @@ def main() -> None:
     ap.add_argument("--report", nargs="?", const="demo", choices=FILES)
     args = ap.parse_args()
     cfg = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+    check(cfg)
     folder = REPO_ROOT / cfg["files"]["runtime_dir"]
     if args.report:
         print(summarize(folder / FILES[args.report]))
@@ -212,12 +242,15 @@ def main() -> None:
             info = mt5.symbol_info(cfg["run"]["symbol"])
             bars = rates(mt5, cfg, cfg["replay"]["bars"], info.point)
             found = signals(bars, cfg["signal"], cfg["orders"], every=True)
-            done, blocked = replay(bars, found, cfg, mt5.account_info().balance, info.trade_contract_size)
+            balance = mt5.account_info().balance
+            done, blocked = replay(bars, found, cfg, balance, info.trade_contract_size)
+            worst, _ = replay(bars, found, cfg, balance, info.trade_contract_size, worst_case=True)
             out = folder / FILES["replay"]
             out.unlink(missing_ok=True)
             for row in done:
                 append_leg(out, *row)
             print(summarize(out))
+            print(f"\nกรณีแย่สุดของกฎ [exits]: เฉลี่ย {sum(x[4] for x in worst) / max(len(worst), 1):+.2f} USD ต่อไม้ ({len(worst)} ไม้)")
             print(f"\nสัญญาณทั้งหมด {len(found)} · ไม่ได้เข้า: {blocked}")
         else:
             Live(cfg, mt5, args.send_orders).run()
