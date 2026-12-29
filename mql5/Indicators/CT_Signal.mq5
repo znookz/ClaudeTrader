@@ -1,20 +1,23 @@
 //+------------------------------------------------------------------+
-//| CT_Signal.mq5 - BUY / SELL signals with SL, TP1-3 and hit rates  |
+//| CT_Signal.mq5 - BUY / SELL signals with SL, TP1-3 and results    |
 //| Signal: RSI closes above the upper level = BUY, below the lower  |
 //| level = SELL, with optional volume, MACD and Heikin Ashi filters.|
 //| Only closed bars are used and a signal never moves (no repaint). |
-//| A signal ends at TP3 or at its original SL. Up to InpMaxOpen     |
-//| signals of any side can be open together (#1 to #4); a new one   |
-//| is skipped while all numbers are in use.                         |
+//| A signal ends at TP3, at its original SL or by the exit rule of  |
+//| signal_bot: after TP2 a pullback to TP1 closes it, near TP3 a    |
+//| pullback to TP2 does. Up to InpMaxOpen signals of any side can   |
+//| be open together (#1 to #4); a new one is skipped while all      |
+//| numbers are in use.                                              |
 //| On the timeframe of signal_bot only signals whose order the bot  |
 //| still holds stay open: the others give their number back.        |
-//| The SL line of the box is the SL of that order and moves with it;|
-//| the marks and hit rates keep using the original SL.              |
+//| The SL line of the box is the SL of that order and moves with it.|
 //| signal_bot/engine.py repeats this rule: change both together.    |
 //| Entry = open of the next bar, spread included, slippage not.     |
-//| SL and TP inside the same bar count as SL.                       |
-//| Display only, it never sends orders. The hit rates describe the  |
-//| past; the "break-even" column is what each target needs.         |
+//| SL and TP inside the same bar count as SL. The bar that reaches  |
+//| TP2 (or comes near TP3) ends a signal only if it also closes     |
+//| back beyond the exit price.                                      |
+//| Display only, it never sends orders. The panel describes the     |
+//| past, without slippage and without the bot's closing times.      |
 //+------------------------------------------------------------------+
 #property indicator_chart_window
 #property indicator_buffers 2
@@ -54,6 +57,9 @@ input double InpSL        = 10.0;   // SL
 input double InpTP1       = 5.0;    // TP1
 input double InpTP2       = 10.0;   // TP2
 input double InpTP3       = 20.0;   // TP3
+input group "Exit rule after TP2 (same as [exits] in config/signal_bot.toml)"
+input bool   InpExitRule  = true;   // Close on a pullback after TP2
+input double InpNearTP3   = 17.5;   // Near TP3: from here a pullback to TP2 closes
 input group "Open signals"
 input int    InpMaxOpen   = 4;      // Signals open at the same time (1-4)
 input long   InpBotMagic  = 20261228;            // Follow the orders of signal_bot (0 = no)
@@ -68,7 +74,7 @@ input bool   InpAlert     = true;   // Popup alert on a new signal
 
 #define PREFIX  "CT_Signal_"
 #define PANEL_W 500
-#define PANEL_H 156
+#define PANEL_H 187
 #define TAG_W   84
 #define TAG_H   32
 #define WARMUP  300
@@ -86,7 +92,10 @@ struct Trade
    double            tp[3];
    int               hits;          // targets reached
    datetime          hit_time[3];
-   bool              active, stopped;
+   int               stage;         // 1 = TP2 reached, 2 = near TP3 reached
+   bool              active;
+   int               end;           // row of the panel: 0 = TP3, 1 = back to TP2, 2 = back to TP1, 3 = SL, -1 = none yet
+   double            out;           // price at the end
    bool              dropped;       // the bot holds no order for it: no result, not in the statistics
    datetime          closed;
   };
@@ -116,7 +125,8 @@ int OnInit()
   {
    if(InpRsiPeriod < 1 || InpRsiLower >= InpRsiUpper || InpVolBars < 1 || InpHaBars < 1 ||
       InpMacdFast < 1 || InpMacdSlow <= InpMacdFast || InpMacdSig < 1 ||
-      InpMaxOpen < 1 || InpMaxOpen > SLOTS || InpMargin < 10 || InpMargin > 50 || InpSL <= 0 || InpTP1 <= 0 || InpTP2 <= InpTP1 || InpTP3 <= InpTP2)
+      InpMaxOpen < 1 || InpMaxOpen > SLOTS || InpMargin < 10 || InpMargin > 50 || InpSL <= 0 || InpTP1 <= 0 || InpTP2 <= InpTP1 || InpTP3 <= InpTP2 ||
+      (InpExitRule && (InpNearTP3 <= InpTP2 || InpNearTP3 >= InpTP3)))
       return(INIT_PARAMETERS_INCORRECT);
 
    SetIndexBuffer(0, BuyBuffer, INDICATOR_DATA);
@@ -280,30 +290,48 @@ void OpenTrade(const int slot, const int side, const datetime signal_time, const
    t.tp[1] = t.entry + side * InpTP2;
    t.tp[2] = t.entry + side * InpTP3;
    t.active = true;
+   t.end = -1;
    t.number = slot + 1;
    open_id[slot] = n_trades;
    trades[n_trades++] = t;
   }
 
-//--- bars are bid prices: a buy closes at the bid, a sell at the ask (bid + spread)
-void CheckExit(Trade &t, const datetime when, const double high, const double low)
+void Finish(Trade &t, const datetime when, const int end, const double price)
   {
-   double worst = (t.side > 0) ? low : high + t.cost;
-   double best  = (t.side > 0) ? high : low + t.cost;
-   if(t.side * (worst - t.sl) <= 0.0)
+   t.active = false;
+   t.closed = when;
+   t.end = end;
+   t.out = price;
+  }
+
+//--- bars are bid prices: a buy closes at the bid, a sell at the ask (bid + spread)
+void CheckExit(Trade &t, const datetime when, const double open, const double high, const double low, const double close)
+  {
+   double ask   = (t.side > 0) ? 0.0 : t.cost;
+   double worst = (t.side > 0) ? low : high + ask;
+   double best  = (t.side > 0) ? high : low + ask;
+   double level = (t.stage > 0) ? t.tp[t.stage - 1] : t.sl;
+   if(t.side * (worst - level) <= 0.0)
      {
-      t.active = false;
-      t.stopped = true;
-      t.closed = when;
+      bool gapped = (t.side * (open + ask - level) < 0.0);  // opened beyond the level: the open is the price
+      Finish(t, when, 3 - t.stage, gapped ? open + ask : level);
       return;
      }
    while(t.hits < 3 && t.side * (best - t.tp[t.hits]) >= 0.0)
       t.hit_time[t.hits++] = when;
    if(t.hits == 3)
      {
-      t.active = false;
-      t.closed = when;
+      Finish(t, when, 0, t.tp[2]);
+      return;
      }
+   if(!InpExitRule)
+      return;
+   int stage = (t.side * (best - t.entry) >= InpNearTP3) ? 2 : (t.hits >= 2) ? 1 : 0;
+   if(stage <= t.stage)
+      return;
+   t.stage = stage;
+   if(t.side * (close + ask - t.tp[stage - 1]) <= 0.0)
+      Finish(t, when, 3 - stage, t.tp[stage - 1]);
   }
 
 //--- number of the selected position if it is an order of signal_bot, else 0; comment = CTS:<number>:TP3
@@ -342,7 +370,7 @@ bool FollowStops()
 
 //--- on the bot's timeframe the open signals are the ones whose order the bot holds at the broker
 void FollowBot(const int last, const datetime &time[], const double &open[], const double &high[], const double &low[],
-               const int &spread[])
+               const double &close[], const int &spread[])
   {
    int before[SLOTS];
    ArrayCopy(before, open_id);
@@ -371,15 +399,16 @@ void FollowBot(const int last, const datetime &time[], const double &open[], con
          else
             SellBuffer[i - 1] = high[i - 1];
          for(int j = i; j <= last && trades[k].active; j++)
-            CheckExit(trades[k], time[j], high[j], low[j]);
+            CheckExit(trades[k], time[j], open[j], high[j], low[j], close[j]);
         }
-      if(trades[k].dropped)
+      if(!trades[k].active)                               // the bars say it ended, but the bot still holds the order
         {
          trades[k].dropped = false;
          trades[k].active = true;
+         trades[k].end = -1;
         }
       trades[k].number = number;
-      open_id[number - 1] = trades[k].active ? k : -1;
+      open_id[number - 1] = k;
      }
    for(int j = 0; j < SLOTS; j++)
      {
@@ -436,12 +465,12 @@ int OnCalculate(const int rates_total,
         {
          if(open_id[k] < 0)
             continue;
-         CheckExit(trades[open_id[k]], time[i], high[i], low[i]);
+         CheckExit(trades[open_id[k]], time[i], open[i], high[i], low[i], close[i]);
          if(!trades[open_id[k]].active)
             open_id[k] = -1;
         }
       if(i == last && InpBotMagic > 0 && _Period == InpBotPeriod)
-         FollowBot(last, time, open, high, low, spread);
+         FollowBot(last, time, open, high, low, close, spread);
       int side = SignalAt(i, tick_volume);
       int slot = FreeSlot();
       if(side == 0 || slot < 0)
@@ -506,8 +535,9 @@ void DrawMarks()
            (t.side > 0) ? ClrBuy : ClrSell, (t.side > 0) ? ANCHOR_UPPER : ANCHOR_LOWER);
       for(int h = 0; h < t.hits; h++)
          Mark((string)k + "_tp" + (string)h, t.hit_time[h], t.tp[h], Named(t, "TP" + (string)(h + 1)), ClrTP[h], far_side);
-      if(t.stopped)
-         Mark((string)k + "_sl", t.closed, t.sl, Named(t, "SL"), ClrSL, (t.side > 0) ? ANCHOR_UPPER : ANCHOR_LOWER);
+      if(t.end > 0)
+         Mark((string)k + "_end", t.closed, t.out, Named(t, (t.end == 3) ? "SL" : "ปิด TP" + (string)(3 - t.end)),
+              (t.end == 3) ? ClrSL : ClrTP[2 - t.end], (t.side > 0) ? ANCHOR_UPPER : ANCHOR_LOWER);
      }
   }
 
@@ -624,20 +654,29 @@ void Cell(const int x, const int y, const string text, const color clr, const ui
 
 void DrawPanel(const bool full)
   {
-   int total = 0, hit[3] = {0, 0, 0}, stopped = 0;        // stopped = SL before TP1
+   int total = 0, wins = 0, count[4] = {0, 0, 0, 0};      // rows: TP3, back to TP2, back to TP1, SL
+   double sum[4] = {0.0, 0.0, 0.0, 0.0}, won = 0.0, lost = 0.0;
    for(int k = 0; k < n_trades; k++)
      {
       if(trades[k].active || trades[k].dropped)
          continue;
+      double result = trades[k].side * (trades[k].out - trades[k].entry);
       total++;
-      for(int h = 0; h < trades[k].hits; h++)
-         hit[h]++;
-      if(trades[k].hits == 0)
-         stopped++;
+      count[trades[k].end]++;
+      sum[trades[k].end] += result;
+      if(result > 0.0)
+        {
+         wins++;
+         won += result;
+        }
+      else
+         lost -= result;
      }
+   double average = (total > 0) ? (won - lost) / total : 0.0;
    if(full)
-      PrintFormat("CT Signal %s %s: from %s, finished %d, TP1 %d, TP2 %d, TP3 %d, SL before TP1 %d",
-                  _Symbol, StringSubstr(EnumToString(_Period), 7), TimeToString(stats_start), total, hit[0], hit[1], hit[2], stopped);
+      PrintFormat("CT Signal %s %s: from %s, finished %d, TP3 %d, back to TP2 %d, back to TP1 %d, SL %d, wins %d, average %.4f",
+                  _Symbol, StringSubstr(EnumToString(_Period), 7), TimeToString(stats_start), total, count[0], count[1], count[2],
+                  count[3], wins, average);
 
    string obj = PREFIX + "panel";
    if(ObjectFind(0, obj) < 0)
@@ -651,66 +690,64 @@ void DrawPanel(const bool full)
       ObjectSetInteger(0, obj, OBJPROP_SELECTABLE, false);
      }
    uint border = ColorToARGB(C'71,85,105');
+   int sum_y = 30 + 4 * 31;
    panel.Erase(ColorToARGB(C'15,20,30'));
    panel.FillRectangle(0, 0, 112, 30, ColorToARGB(C'67,56,202'));
+   panel.FillRectangle(112, sum_y, PANEL_W - 1, PANEL_H - 1, ColorToARGB(C'30,38,56'));
    panel.Rectangle(0, 0, PANEL_W - 1, PANEL_H - 1, border);
    panel.LineVertical(112, 0, PANEL_H - 1, border);
+   panel.LineHorizontal(0, PANEL_W - 1, sum_y, border);
+
+   string status = "";
+   int buys = 0;
+   for(int j = 0; j < SLOTS; j++)
+     {
+      if(open_id[j] < 0)
+         continue;
+      status += (status == "" ? "" : "  ") + Named(trades[open_id[j]], trades[open_id[j]].side > 0 ? "BUY" : "SELL");
+      if(trades[open_id[j]].side > 0)
+         buys++;
+     }
+   if(n_boxed == 0)
+      status = "รอสัญญาณใหม่";
+   if(n_boxed == 1)
+      status = "เปิดอยู่ " + status;
+   if(n_boxed > 2)                                        // the numbers do not fit in the cell
+      status = "BUY " + (string)buys + "  SELL " + (string)(n_boxed - buys);
 
    panel.FontSet("Tahoma", -100, FW_BOLD);
    Cell(56, 15, "CT SIGNAL", clrWhite, TA_CENTER);
-   Cell(56, 58, (string)total + " ไม้", clrWhite, TA_CENTER);
+   Cell(56, 54, (string)total + " ไม้", clrWhite, TA_CENTER);
    panel.FontSet("Tahoma", -80);
-   Cell(56, 84, "ตั้งแต่ " + TimeToString(stats_start, TIME_DATE), clrSilver, TA_CENTER);
-   Cell(56, 108, "รวม Spread แล้ว", clrSilver, TA_CENTER);
-   Cell(56, 126, "ผลในอดีตเท่านั้น", clrSilver, TA_CENTER);
+   Cell(56, 82, "ตั้งแต่ " + TimeToString(stats_start, TIME_DATE), clrSilver, TA_CENTER);
+   Cell(56, 104, "รวม Spread แล้ว", clrSilver, TA_CENTER);
+   Cell(56, 132, status, (n_boxed == 0) ? clrSilver : clrWhite, TA_CENTER);
+   Cell(56, sum_y + 16, "ผลในอดีตเท่านั้น", clrSilver, TA_CENTER);
 
-   Cell(206, 15, "ถึงเป้า", clrSilver);
-   Cell(360, 15, "ชนะ", clrSilver);
-   Cell(420, 15, "ต้องเกิน", clrSilver);
-   Cell(490, 15, "เฉลี่ย $", clrSilver);
+   Cell(124, 15, "จบที่", clrSilver, TA_LEFT);
+   Cell(232, 15, "ไม้", clrSilver);
+   Cell(380, 15, "สัดส่วน", clrSilver);
+   Cell(490, 15, "ได้เฉลี่ย $", clrSilver);
 
    panel.FontSet("Tahoma", -90, FW_BOLD);
-   double target[3];
-   target[0] = InpTP1;
-   target[1] = InpTP2;
-   target[2] = InpTP3;
    for(int k = 0; k < 4; k++)
      {
       int y = 30 + k * 31, mid = y + 15;
-      int count = (k < 3) ? hit[k] : stopped;
-      color clr = (k < 3) ? ClrTP[k] : ClrSL;
-      double share = (total > 0) ? (double)count / total : 0.0;
+      color clr = (k < 3) ? ClrTP[2 - k] : ClrSL;
+      double share = (total > 0) ? (double)count[k] / total : 0.0;
       panel.LineHorizontal(112, PANEL_W - 1, y, border);
-      Cell(124, mid, (k < 3) ? "TP" + (string)(k + 1) : "SL", clr, TA_LEFT);
-      Cell(206, mid, (string)count, clrWhite);
-      panel.FillRectangle(218, mid - 6, 308, mid + 6, ColorToARGB(C'40,48,62'));
-      panel.FillRectangle(218, mid - 6, 218 + (int)MathRound(90 * share), mid + 6, ColorToARGB(clr));
-      Cell(360, mid, DoubleToString(100 * share, 1) + "%", clrWhite);
-      if(k == 3)
-        {
-         string status = "";
-         int buys = 0;
-         for(int j = 0; j < SLOTS; j++)
-           {
-            if(open_id[j] < 0)
-               continue;
-            status += "  " + Named(trades[open_id[j]], trades[open_id[j]].side > 0 ? "BUY" : "SELL");
-            if(trades[open_id[j]].side > 0)
-               buys++;
-           }
-         if(n_boxed == 0)
-            status = "รอสัญญาณใหม่";
-         if(n_boxed == 1)
-            status = "เปิดอยู่" + status;
-         if(n_boxed > 2)                                  // the numbers do not fit in the cell
-            status = "BUY " + (string)buys + "  SELL " + (string)(n_boxed - buys);
-         Cell(490, mid, status, (n_boxed == 0) ? clrSilver : clrWhite);
-         continue;
-        }
-      double average = share * target[k] - (1.0 - share) * InpSL;
-      Cell(420, mid, DoubleToString(100 * InpSL / (InpSL + target[k]), 1) + "%", clrSilver);
-      Cell(490, mid, (total > 0) ? StringFormat("%+.2f", average) : "-", (average > 0) ? ClrBuy : ClrSell);
+      Cell(124, mid, (k == 0) ? "TP3" : (k == 3) ? "SL" : "ย่อ TP" + (string)(3 - k), clr, TA_LEFT);
+      Cell(232, mid, (string)count[k], clrWhite);
+      panel.FillRectangle(244, mid - 6, 324, mid + 6, ColorToARGB(C'40,48,62'));
+      panel.FillRectangle(244, mid - 6, 244 + (int)MathRound(80 * share), mid + 6, ColorToARGB(clr));
+      Cell(380, mid, DoubleToString(100 * share, 1) + "%", clrWhite);
+      Cell(490, mid, (count[k] > 0) ? StringFormat("%+.2f", sum[k] / count[k]) : "-", (sum[k] > 0.0) ? ClrBuy : ClrSell);
      }
+   int losses = total - wins;
+   double win = (wins > 0) ? won / wins : 0.0, loss = (losses > 0) ? lost / losses : 0.0;
+   Cell(124, sum_y + 16, "ชนะ " + DoubleToString((total > 0) ? 100.0 * wins / total : 0.0, 1) + "%", clrWhite, TA_LEFT);
+   Cell(342, sum_y + 16, "ต้องเกิน " + DoubleToString((win + loss > 0.0) ? 100.0 * loss / (win + loss) : 0.0, 1) + "%", clrSilver);
+   Cell(490, sum_y + 16, "เฉลี่ย " + StringFormat("%+.2f", average) + " $", (average > 0.0) ? ClrBuy : ClrSell);
    panel.Update(false);
   }
 //+------------------------------------------------------------------+

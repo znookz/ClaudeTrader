@@ -100,6 +100,28 @@ class Engine(unittest.TestCase):
         self.assertEqual(s.hits, 1)
 
 
+    def test_the_exit_rule_of_the_chart_ends_signals_like_the_replay_of_the_bot(self):
+        cfg = {**CFG, "signal": {**CFG["signal"], "max_open": 1000}, "replay": {**CFG["replay"], "slippage": 0.0}}
+        seen = {}
+        for seed in range(25):
+            bars = walk(1100, seed)  # จบก่อนเวลาหยุดเข้าและ flat
+            chart = signals(bars, cfg["signal"], cfg["orders"], xcfg=CFG["exits"])
+            done, _ = replay(bars, chart, cfg, 1e9, 100.0)
+            bot = {leg.open_t: (t, reason, round(price, 6)) for leg, t, price, reason, _ in done}
+            mine = {s.opened: (s.closed, s.end, round(s.out, 6)) for s in chart if not s.active}
+            self.assertEqual(mine, bot)
+            for _, end, _ in mine.values():
+                seen[end] = seen.get(end, 0) + 1
+        self.assertEqual(set(seen), {"tp", "sl", "back_tp1", "back_tp2"})
+
+    def test_a_signal_that_opens_beyond_its_exit_ends_at_the_open(self):
+        s = sig()
+        check_exit(s, Bar(T0, 100, 111, 99, 110, 1, 0.2), 17.5)
+        self.assertEqual((s.active, s.stage), (True, 1))
+        check_exit(s, Bar(T0 + 60, 103, 104, 102, 103, 1, 0.2), 17.5)
+        self.assertEqual((s.end, s.out), ("back_tp1", 103))
+
+
 class Gate(unittest.TestCase):
     def why(self, now=T0, bid=99.8, ask=100.0, held=(), start=10000.0, pnl=0.0):
         return entry_block(CFG, now, sig(), bid, ask, held, start, pnl, 100.0)

@@ -34,25 +34,46 @@ class Signal:
     active: bool = True
     hit_t: list[int] = field(default_factory=list)
     closed: int = 0
+    stage: int = 0   # ขั้นของกฎใน exits.py
+    end: str = ""    # tp / back_tp2 / back_tp1 / sl
+    out: float = 0.0
 
 
-def check_exit(s: Signal, bar: Bar) -> None:
-    """แท่งเป็นราคา bid: Buy ปิดที่ bid, Sell ปิดที่ ask · แตะ SL กับ TP ในแท่งเดียว = SL"""
-    worst = bar.low if s.side == LONG else bar.high + s.cost
-    best = bar.high if s.side == LONG else bar.low + s.cost
-    if s.side * (worst - s.sl) <= 0:
-        s.active, s.closed = False, bar.t
+def check_exit(s: Signal, bar: Bar, near: float | None = None) -> None:
+    """แท่งเป็นราคา bid: Buy ปิดที่ bid, Sell ปิดที่ ask · แตะ SL กับ TP ในแท่งเดียว = SL
+    near = [exits] near_tp3 (None = ถือถึง TP3 หรือ SL เดิม) · แท่งที่เพิ่งเลื่อนขั้นดูราคาปิดของแท่ง เหมือน replay"""
+    ask = 0.0 if s.side == LONG else s.cost
+    worst = bar.low if s.side == LONG else bar.high + ask
+    best = bar.high if s.side == LONG else bar.low + ask
+
+    def finish(end: str, price: float) -> None:
+        s.active, s.closed, s.end, s.out = False, bar.t, end, price
+
+    level = s.targets[s.stage - 1] if s.stage else s.sl
+    if s.side * (worst - level) <= 0:
+        gapped = s.side * (bar.open + ask - level) < 0  # เปิดเลยไปแล้ว = ได้ราคาเปิด
+        finish(f"back_tp{s.stage}" if s.stage else "sl", bar.open + ask if gapped else level)
         return
     while s.hits < len(s.targets) and s.side * (best - s.targets[s.hits]) >= 0:
         s.hits += 1
         s.hit_t.append(bar.t)
     if s.hits == len(s.targets):
-        s.active, s.closed = False, bar.t
+        finish("tp", s.targets[-1])
+        return
+    if near is None:
+        return
+    stage = 2 if s.side * (best - s.entry) >= near else 1 if s.hits >= 2 else 0
+    if stage > s.stage:
+        s.stage, level = stage, s.targets[stage - 1]
+        if s.side * (bar.close + ask - level) <= 0:
+            finish(f"back_tp{stage}", level)
 
 
-def signals(bars: list[Bar], scfg: dict, ocfg: dict, every: bool = False) -> list[Signal]:
+def signals(bars: list[Bar], scfg: dict, ocfg: dict, every: bool = False, xcfg: dict | None = None) -> list[Signal]:
     """แท่งสุดท้ายคือแท่งที่ยังไม่ปิด (ใช้แค่เวลากับราคาเปิด) · สัญญาณใหม่คือตัวที่ opened == bars[-1].t
-    every = True: ไม่ข้ามสัญญาณเพราะตัวเก่าค้างเต็ม (บอทนับช่องจากไม้ที่ถือจริงเอง)"""
+    every = True: ไม่ข้ามสัญญาณเพราะตัวเก่าค้างเต็ม (บอทนับช่องจากไม้ที่ถือจริงเอง)
+    xcfg = [exits]: สัญญาณจบตามกฎหลัง TP2 เหมือนตารางของอินดิเคเตอร์ (None = ถือถึง TP3 หรือ SL)"""
+    near = xcfg["near_tp3"] if xcfg and xcfg["enabled"] else None
     period, n_vol = scfg["rsi_period"], scfg["volume_bars"]
     upper, lower = scfg["rsi_upper"], scfg["rsi_lower"]
     up = down = 0.0
@@ -72,7 +93,7 @@ def signals(bars: list[Bar], scfg: dict, ocfg: dict, every: bool = False) -> lis
         if i < WARMUP + n_vol:
             continue
         for s in active:
-            check_exit(s, bar)
+            check_exit(s, bar, near)
         active = [s for s in active if s.active]
         side = LONG if rsi > upper >= prev else SHORT if rsi < lower <= prev else 0
         if not side or (scfg["use_volume"] and bar.volume <= scfg["volume_level"] * average):
