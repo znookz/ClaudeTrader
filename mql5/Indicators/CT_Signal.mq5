@@ -17,6 +17,8 @@
 //| SL and TP inside the same bar count as SL. The bar that reaches  |
 //| TP2 (or comes near TP3) ends a signal only if it also closes     |
 //| back beyond the exit price.                                      |
+//| With two or more open signals the buttons above the panel show   |
+//| all of them or only one (its box and marks).                     |
 //| Display only, it never sends orders. The panel describes the     |
 //| past, without slippage and without the bot's closing times.      |
 //+------------------------------------------------------------------+
@@ -77,6 +79,8 @@ input bool   InpAlert     = true;   // Popup alert on a new signal
 #define PREFIX  "CT_Signal_"
 #define PANEL_W 500
 #define PANEL_H 187
+#define BTN_W   96
+#define BTN_H   24
 #define TAG_W   84
 #define TAG_H   32
 #define WARMUP  300
@@ -108,6 +112,7 @@ int      n_trades, done, stats_from;
 datetime stats_start;
 int      open_id[SLOTS];        // open trade with number k + 1, -1 = none
 int      boxed[SLOTS], n_boxed; // trades drawn with a box, newest first
+datetime picked;                // opening time of the only open trade to show, 0 = all
 int      box_scale;             // chart zoom the boxes were placed for
 datetime box_right;
 datetime alerted;               // newest bar already handled by the alert
@@ -146,6 +151,7 @@ int OnInit()
    fit_top = fit_bottom = 0.0;
    margin = 0.0;
    alerted = 0;
+   picked = 0;
    return(INIT_SUCCEEDED);
   }
 
@@ -198,10 +204,21 @@ void FitScale()
 
 void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
   {
+   string button = PREFIX + "btn";
+   if(id == CHARTEVENT_OBJECT_CLICK && StringFind(sparam, button) == 0)
+     {
+      int number = (int)StringToInteger(StringSubstr(sparam, StringLen(button)));
+      int k = (number > 0) ? open_id[number - 1] : -1;
+      picked = (k < 0 || trades[k].opened == picked) ? 0 : trades[k].opened;   // the same button again = all
+      DrawTrades(iTime(_Symbol, _Period, 0));
+      FitScale();
+      ChartRedraw();
+      return;
+     }
    if(id != CHARTEVENT_CHART_CHANGE)
       return;
    if(n_trades > 0 && (int)ChartGetInteger(0, CHART_SCALE) != box_scale)
-      DrawBoxes(iTime(_Symbol, _Period, 0));              // the tags need another distance after a zoom
+      DrawTrades(iTime(_Symbol, _Period, 0));             // the tags need another distance after a zoom
    FitScale();
   }
 
@@ -457,7 +474,7 @@ int OnCalculate(const int rates_total,
      {
       if(FollowStops())
         {
-         DrawBoxes(time[rates_total - 1]);
+         DrawTrades(time[rates_total - 1]);
          ChartRedraw();
         }
       FitScale();                                         // price may leave the fixed scale inside a bar
@@ -504,10 +521,7 @@ int OnCalculate(const int rates_total,
    SellBuffer[rates_total - 1] = EMPTY_VALUE;
 
    FollowStops();
-   DrawMarks();
-   DrawBoxes(time[rates_total - 1]);
-   if(InpShowPanel)
-      DrawPanel(full);
+   DrawTrades(time[rates_total - 1], full);
    FitScale();
    ChartRedraw();
 
@@ -542,11 +556,68 @@ string Named(const Trade &t, const string text)
    return(InpMaxOpen > 1 ? "#" + (string)t.number + " " + text : text);
   }
 
+//--- everything on the chart, the panel last so that no line covers it; a picked trade that has ended gives the view of all trades back
+void DrawTrades(const datetime now, const bool full = false)
+  {
+   int n_open = 0;
+   bool found = false;
+   for(int k = 0; k < SLOTS; k++)
+      if(open_id[k] >= 0)
+        {
+         n_open++;
+         found = found || trades[open_id[k]].opened == picked;
+        }
+   if(!found || n_open < 2)
+      picked = 0;
+   DrawMarks();
+   DrawBoxes(now);
+   DrawButtons(n_open);
+   if(InpShowPanel)
+      DrawPanel(full);
+  }
+
+void Button(const int number, const int column, const string text, const color clr, const bool on)
+  {
+   string obj = PREFIX + "btn" + (string)number;
+   ObjectCreate(0, obj, OBJ_BUTTON, 0, 0, 0);
+   ObjectSetInteger(0, obj, OBJPROP_CORNER, CORNER_LEFT_LOWER);
+   ObjectSetInteger(0, obj, OBJPROP_XDISTANCE, 8 + column * (BTN_W + 5));
+   ObjectSetInteger(0, obj, OBJPROP_YDISTANCE, 8 + (InpShowPanel ? PANEL_H + 6 : 0) + BTN_H);
+   ObjectSetInteger(0, obj, OBJPROP_XSIZE, BTN_W);
+   ObjectSetInteger(0, obj, OBJPROP_YSIZE, BTN_H);
+   ObjectSetString(0, obj, OBJPROP_TEXT, text);
+   ObjectSetString(0, obj, OBJPROP_FONT, "Tahoma Bold");
+   ObjectSetInteger(0, obj, OBJPROP_FONTSIZE, 8);
+   ObjectSetInteger(0, obj, OBJPROP_COLOR, on ? clrWhite : clr);
+   ObjectSetInteger(0, obj, OBJPROP_BGCOLOR, on ? C'67,56,202' : C'30,38,56');
+   ObjectSetInteger(0, obj, OBJPROP_BORDER_COLOR, C'71,85,105');
+   ObjectSetInteger(0, obj, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, obj, OBJPROP_STATE, false);
+  }
+
+void DrawButtons(const int n_open)
+  {
+   ObjectsDeleteAll(0, PREFIX + "btn");
+   if(n_open < 2)
+      return;
+   int column = 0;
+   Button(0, column++, "ทั้งหมด", clrSilver, picked == 0);
+   for(int k = 0; k < SLOTS; k++)
+     {
+      if(open_id[k] < 0)
+         continue;
+      Trade t = trades[open_id[k]];
+      Button(t.number, column++, Named(t, (t.side > 0) ? "BUY" : "SELL"), (t.side > 0) ? ClrBuy : ClrSell, t.opened == picked);
+     }
+  }
+
 void DrawMarks()
   {
    ObjectsDeleteAll(0, PREFIX + "m_");
-   for(int k = MathMax(0, n_trades - InpMarks); k < n_trades; k++)
+   for(int k = (picked > 0) ? 0 : MathMax(0, n_trades - InpMarks); k < n_trades; k++)
      {
+      if(picked > 0 && trades[k].opened != picked)
+         continue;
       Trade t = trades[k];
       int far_side = (t.side > 0) ? ANCHOR_LOWER : ANCHOR_UPPER;
       Mark((string)k + "_side", t.signal_time, t.signal_price, Named(t, (t.side > 0) ? "BUY" : "SELL"),
@@ -628,14 +699,14 @@ void MakeRoom(const int px)
    ChartSetDouble(0, CHART_SHIFT_SIZE, target);
   }
 
-//--- open trades only: a finished one keeps its TP / SL marks but no box
+//--- open trades only, or the picked one: a finished one keeps its TP / SL marks but no box
 void DrawBoxes(const datetime now)
   {
    ObjectsDeleteAll(0, PREFIX + "z_");
    n_boxed = 0;
    for(int k = 0; k < SLOTS; k++)
      {
-      if(open_id[k] < 0)
+      if(open_id[k] < 0 || (picked > 0 && trades[open_id[k]].opened != picked))
          continue;
       int at = n_boxed++;
       for(; at > 0 && trades[boxed[at - 1]].opened < trades[open_id[k]].opened; at--)   // newest first
@@ -697,16 +768,13 @@ void DrawPanel(const bool full)
                   count[3], wins, average);
 
    string obj = PREFIX + "panel";
-   if(ObjectFind(0, obj) < 0)
-     {
-      panel.Destroy();
-      panel.CreateBitmapLabel(0, 0, obj, 0, 0, PANEL_W, PANEL_H, COLOR_FORMAT_ARGB_NORMALIZE);
-      ObjectSetInteger(0, obj, OBJPROP_CORNER, CORNER_LEFT_LOWER);
-      ObjectSetInteger(0, obj, OBJPROP_ANCHOR, ANCHOR_LEFT_LOWER);
-      ObjectSetInteger(0, obj, OBJPROP_XDISTANCE, 8);
-      ObjectSetInteger(0, obj, OBJPROP_YDISTANCE, 8);
-      ObjectSetInteger(0, obj, OBJPROP_SELECTABLE, false);
-     }
+   panel.Destroy();
+   panel.CreateBitmapLabel(0, 0, obj, 0, 0, PANEL_W, PANEL_H, COLOR_FORMAT_ARGB_NORMALIZE);
+   ObjectSetInteger(0, obj, OBJPROP_CORNER, CORNER_LEFT_LOWER);
+   ObjectSetInteger(0, obj, OBJPROP_ANCHOR, ANCHOR_LEFT_LOWER);
+   ObjectSetInteger(0, obj, OBJPROP_XDISTANCE, 8);
+   ObjectSetInteger(0, obj, OBJPROP_YDISTANCE, 8);
+   ObjectSetInteger(0, obj, OBJPROP_SELECTABLE, false);
    uint border = ColorToARGB(C'71,85,105');
    int sum_y = 30 + 4 * 31;
    panel.Erase(ColorToARGB(C'15,20,30'));
@@ -717,21 +785,22 @@ void DrawPanel(const bool full)
    panel.LineHorizontal(0, PANEL_W - 1, sum_y, border);
 
    string status = "";
-   int buys = 0;
+   int buys = 0, n_open = 0;
    for(int j = 0; j < SLOTS; j++)
      {
       if(open_id[j] < 0)
          continue;
+      n_open++;
       status += (status == "" ? "" : "  ") + Named(trades[open_id[j]], trades[open_id[j]].side > 0 ? "BUY" : "SELL");
       if(trades[open_id[j]].side > 0)
          buys++;
      }
-   if(n_boxed == 0)
+   if(n_open == 0)
       status = "รอสัญญาณใหม่";
-   if(n_boxed == 1)
+   if(n_open == 1)
       status = "เปิดอยู่ " + status;
-   if(n_boxed > 2)                                        // the numbers do not fit in the cell
-      status = "BUY " + (string)buys + "  SELL " + (string)(n_boxed - buys);
+   if(n_open > 2)                                         // the numbers do not fit in the cell
+      status = "BUY " + (string)buys + "  SELL " + (string)(n_open - buys);
 
    panel.FontSet("Tahoma", -100, FW_BOLD);
    Cell(56, 15, "CT SIGNAL", clrWhite, TA_CENTER);
@@ -739,7 +808,7 @@ void DrawPanel(const bool full)
    panel.FontSet("Tahoma", -80);
    Cell(56, 82, "ตั้งแต่ " + TimeToString(stats_start, TIME_DATE), clrSilver, TA_CENTER);
    Cell(56, 104, "รวม Spread แล้ว", clrSilver, TA_CENTER);
-   Cell(56, 132, status, (n_boxed == 0) ? clrSilver : clrWhite, TA_CENTER);
+   Cell(56, 132, status, (n_open == 0) ? clrSilver : clrWhite, TA_CENTER);
    Cell(56, sum_y + 16, "ผลในอดีตเท่านั้น", clrSilver, TA_CENTER);
 
    Cell(124, 15, "จบที่", clrSilver, TA_LEFT);
