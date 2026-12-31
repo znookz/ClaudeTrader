@@ -8,7 +8,7 @@
 //| pullback to TP2 does. Up to InpMaxOpen signals of any side can   |
 //| be open together (#1 to #4); a new one is skipped while all      |
 //| numbers are in use. With InpOppZone a signal against an open one |
-//| also needs a price between its TP1 and TP2 (off by default).     |
+//| also needs a price between its TP1 and TP2.                      |
 //| A signal of the same side waits until every open one of that     |
 //| side has reached TP2.                                            |
 //| On the timeframe of signal_bot only signals whose order the bot  |
@@ -67,7 +67,7 @@ input bool   InpExitRule  = true;   // Close on a pullback after TP2
 input double InpNearTP3   = 17.5;   // Near TP3: from here a pullback to TP2 closes
 input group "Open signals"
 input int    InpMaxOpen   = 4;      // Signals open at the same time (1-4)
-input bool   InpOppZone   = false;  // Opposite side only between TP1 and TP2 of the open ones
+input bool   InpOppZone   = true;   // Opposite side only between TP1 and TP2 of the open ones
 input bool   InpSameAfterTP2 = true; // Same side only after the open ones reach TP2
 input long   InpBotMagic  = 20261228;            // Follow the orders of signal_bot (0 = no)
 input ENUM_TIMEFRAMES InpBotPeriod = PERIOD_M1;  // Timeframe of the bot

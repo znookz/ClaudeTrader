@@ -188,3 +188,4 @@ Format: **Problem** -> **Cause** -> **Handling**.
 ## 2026-12-31 signal_bot: opposite-side zone turned off
 - User request after a trendline break brought no BUY: `opposite_between_tp = false`, `InpOppZone=false`. One look, nothing tuned. M1 replay 2026-02-25 to 2026-12-31, spread, 0.10 slippage per side, same-side rule on, zone on -> off: 4,041 -> 4,917 trades, -0.20 -> -0.24 USD per trade (se 0.17 / 0.16), about -73 -> -109 USD per month, positive months 4 -> 3 of 11, deepest drop 1,294 -> 1,553. No edge either way.
 - A trendline on the chart (CT_Trend) is not part of any entry rule.
+- Turned back on the same day at the user's request (`opposite_between_tp = true`, `InpOppZone=true`).
