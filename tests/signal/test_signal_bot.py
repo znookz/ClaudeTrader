@@ -14,7 +14,8 @@ from signal_bot.engine import LONG, SHORT, Bar, Signal, check_exit, opposite_ok,
 from signal_bot.exits import at_risk, check
 
 RULE = tomllib.loads(CONFIG.read_text(encoding="utf-8"))  # ตาม config จริง
-CFG = {**RULE, "signal": {**RULE["signal"], "same_side_after_tp2": False}}  # ก่อนมีกฎไม้ฝั่งเดียวกัน
+# เทสต์เดิม: เปิดกฎไม้สวนทาง และปิดกฎไม้ฝั่งเดียวกัน
+CFG = {**RULE, "signal": {**RULE["signal"], "same_side_after_tp2": False, "opposite_between_tp": True}}
 DAY0 = 1_790_000_000 // 86400 * 86400  # 00:00 UTC
 T0 = DAY0 + 3600
 ANY_SIDE = {**CFG, "signal": {**CFG["signal"], "opposite_between_tp": False}}  # ก่อนมีกฎไม้สวนทาง
@@ -170,7 +171,9 @@ class SameSide(unittest.TestCase):
         for s in every:
             held = [x for x in found.values() if x.opened < s.opened and (x.closed or 10**12) > s.signal_t]
             same = [x for x in held if x.side == s.side]
-            fits = (len(held) < 4 and all(5 <= x.side * (s.entry - x.entry) <= 10 for x in held if x.side != s.side)
+            zone = not RULE["signal"]["opposite_between_tp"] or all(
+                5 <= x.side * (s.entry - x.entry) <= 10 for x in held if x.side != s.side)
+            fits = (len(held) < 4 and zone
                     and all(len(x.hit_t) >= 2 and x.hit_t[1] <= s.signal_t for x in same))
             self.assertEqual(s.opened in found, fits)
             later += bool(fits and same)

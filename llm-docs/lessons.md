@@ -184,3 +184,7 @@ Format: **Problem** -> **Cause** -> **Handling**.
 ## 2026-12-31 signal_bot: same-side order only after the held one reaches TP2
 - User request after four BUY orders were stopped out together. One look, not registered, nothing tuned. M1 replay 2026-02-25 to 2026-12-31, spread, 0.10 slippage per side, rule off -> on: 7,152 -> 4,037 trades, -0.18 -> -0.19 USD per trade (se 0.13 / 0.17), about -114 -> -71 USD per month, positive months 5 -> 4 of 11, deepest drop 1,982 -> 1,294, win rate 50% both; worst case -0.62 -> -0.71 per trade.
 - The smaller loss and drop come from fewer trades; the entry is no better. No edge.
+
+## 2026-12-31 signal_bot: opposite-side zone turned off
+- User request after a trendline break brought no BUY: `opposite_between_tp = false`, `InpOppZone=false`. One look, nothing tuned. M1 replay 2026-02-25 to 2026-12-31, spread, 0.10 slippage per side, same-side rule on, zone on -> off: 4,041 -> 4,917 trades, -0.20 -> -0.24 USD per trade (se 0.17 / 0.16), about -73 -> -109 USD per month, positive months 4 -> 3 of 11, deepest drop 1,294 -> 1,553. No edge either way.
+- A trendline on the chart (CT_Trend) is not part of any entry rule.
