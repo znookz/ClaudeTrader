@@ -179,3 +179,8 @@ Format: **Problem** -> **Cause** -> **Handling**.
 - MT5 does not list an `.ex5` with a new file name until its Navigator is refreshed (`chart_add_indicator`: "not found in base"). To check a new build without touching the user's charts: back up the live `.ex5`, copy the new one over it, add it to own charts, compare, close them, restore the backup.
 - A dry-run of signal_bot shares `state.json` with the live bot. To test new code while the bot runs, give `Live` another folder and wrap `order_send` with `order_check`.
 - CT_Signal panel with the exit rule (2026-12-29), same windows as the hold rule, spread included, slippage not, USD per 0.01-lot signal: M1 from 2026-11-05 +0.12 (1,483 signals) against +0.49 for hold (1,229); M30 from 2022-10-04 +0.40 (2,069) against +0.39 (2,015). Indicator and Python agree in every count. The M1 panel covers about two months only; the 10-month replay with slippage and closing times is negative (-0.27), so a green number in the panel is not evidence of an edge.
+
+
+## 2026-12-31 signal_bot: same-side order only after the held one reaches TP2
+- User request after four BUY orders were stopped out together. One look, not registered, nothing tuned. M1 replay 2026-02-25 to 2026-12-31, spread, 0.10 slippage per side, rule off -> on: 7,152 -> 4,037 trades, -0.18 -> -0.19 USD per trade (se 0.13 / 0.17), about -114 -> -71 USD per month, positive months 5 -> 4 of 11, deepest drop 1,982 -> 1,294, win rate 50% both; worst case -0.62 -> -0.71 per trade.
+- The smaller loss and drop come from fewer trades; the entry is no better. No edge.

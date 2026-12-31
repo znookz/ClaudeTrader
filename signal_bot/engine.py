@@ -47,6 +47,11 @@ def opposite_ok(scfg: dict, ocfg: dict, side: int, price: float, held: list[tupl
         s == side or tp1 - 1e-6 <= s * (price - entry) <= tp2 + 1e-6 for s, entry in held)
 
 
+def same_side_ok(scfg: dict, side: int, waiting: list[int]) -> bool:
+    """waiting = ฝั่งของไม้ที่ค้างอยู่และยังไม่ถึง TP2 · ไม้ฝั่งเดียวกันเปิดเพิ่มได้เมื่อไม้ฝั่งนั้นถึง TP2 ครบทุกไม้แล้ว"""
+    return not scfg["same_side_after_tp2"] or side not in waiting
+
+
 def check_exit(s: Signal, bar: Bar, near: float | None = None) -> None:
     """แท่งเป็นราคา bid: Buy ปิดที่ bid, Sell ปิดที่ ask · แตะ SL กับ TP ในแท่งเดียว = SL
     near = [exits] near_tp3 (None = ถือถึง TP3 หรือ SL เดิม) · แท่งที่เพิ่งเลื่อนขั้นดูราคาปิดของแท่ง เหมือน replay"""
@@ -110,6 +115,8 @@ def signals(bars: list[Bar], scfg: dict, ocfg: dict, every: bool = False, xcfg: 
             continue
         entry = bars[i + 1].open + (bar.spread if side == LONG else 0.0)
         if not every and not opposite_ok(scfg, ocfg, side, entry, [(s.side, s.entry) for s in active]):
+            continue
+        if not every and not same_side_ok(scfg, side, [s.side for s in active if s.hits < 2]):
             continue
         used = {s.number for s in active}
         out.append(Signal(side, bar.t, bars[i + 1].t, entry, entry - side * ocfg["sl"],

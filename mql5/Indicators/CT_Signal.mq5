@@ -9,6 +9,8 @@
 //| be open together (#1 to #4); a new one is skipped while all      |
 //| numbers are in use. A signal against an open one also needs a    |
 //| price between TP1 and TP2 of every open one of the other side.   |
+//| A signal of the same side waits until every open one of that     |
+//| side has reached TP2.                                            |
 //| On the timeframe of signal_bot only signals whose order the bot  |
 //| still holds stay open: the others give their number back.        |
 //| The SL line of the box is the SL of that order and moves with it.|
@@ -66,6 +68,7 @@ input double InpNearTP3   = 17.5;   // Near TP3: from here a pullback to TP2 clo
 input group "Open signals"
 input int    InpMaxOpen   = 4;      // Signals open at the same time (1-4)
 input bool   InpOppZone   = true;   // Opposite side only between TP1 and TP2 of the open ones
+input bool   InpSameAfterTP2 = true; // Same side only after the open ones reach TP2
 input long   InpBotMagic  = 20261228;            // Follow the orders of signal_bot (0 = no)
 input ENUM_TIMEFRAMES InpBotPeriod = PERIOD_M1;  // Timeframe of the bot
 input group "Display"
@@ -306,6 +309,17 @@ bool OppositeOk(const int side, const double price)
    return(true);
   }
 
+//--- same side: every open signal of that side must have reached TP2
+bool SameSideOk(const int side)
+  {
+   if(!InpSameAfterTP2)
+      return(true);
+   for(int k = 0; k < SLOTS; k++)
+      if(open_id[k] >= 0 && trades[open_id[k]].side == side && trades[open_id[k]].hits < 2)
+         return(false);
+   return(true);
+  }
+
 void OpenTrade(const int slot, const int side, const datetime signal_time, const double signal_price,
                const datetime when, const double bid, const double cost)
   {
@@ -508,7 +522,7 @@ int OnCalculate(const int rates_total,
          FollowBot(last, time, open, high, low, close, spread);
       int side = SignalAt(i, tick_volume);
       int slot = FreeSlot();
-      if(side == 0 || slot < 0 || !OppositeOk(side, open[i + 1] + (side > 0 ? spread[i] * _Point : 0.0)))
+      if(side == 0 || slot < 0 || !OppositeOk(side, open[i + 1] + (side > 0 ? spread[i] * _Point : 0.0)) || !SameSideOk(side))
          continue;
       OpenTrade(slot, side, time[i], (side > 0) ? low[i] : high[i], time[i + 1], open[i + 1], spread[i] * _Point);
       if(side > 0)

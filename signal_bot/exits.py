@@ -9,6 +9,8 @@ def check(cfg: dict) -> None:
     targets, near = cfg["orders"]["targets"], cfg["exits"]["near_tp3"]
     if not targets[1] < near < targets[2]:
         raise SystemExit(f"[exits] near_tp3 = {near} ต้องอยู่ระหว่าง TP2 ({targets[1]}) กับ TP3 ({targets[2]})")
+    if cfg["signal"]["same_side_after_tp2"] and not (cfg["exits"]["enabled"] and cfg["orders"]["target"] == 3):
+        raise SystemExit("same_side_after_tp2 ต้องใช้กับ [exits] enabled = true และ target = 3 (บอทจำการถึง TP2 จากกฎนั้น)")
 
 
 def level(cfg: dict, leg, distance: float) -> float:

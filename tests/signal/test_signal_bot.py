@@ -13,7 +13,8 @@ from signal_bot.book import entry_block, replay
 from signal_bot.engine import LONG, SHORT, Bar, Signal, check_exit, opposite_ok, signals
 from signal_bot.exits import at_risk, check
 
-CFG = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+RULE = tomllib.loads(CONFIG.read_text(encoding="utf-8"))  # ตาม config จริง
+CFG = {**RULE, "signal": {**RULE["signal"], "same_side_after_tp2": False}}  # ก่อนมีกฎไม้ฝั่งเดียวกัน
 DAY0 = 1_790_000_000 // 86400 * 86400  # 00:00 UTC
 T0 = DAY0 + 3600
 ANY_SIDE = {**CFG, "signal": {**CFG["signal"], "opposite_between_tp": False}}  # ก่อนมีกฎไม้สวนทาง
@@ -157,6 +158,56 @@ class Engine(unittest.TestCase):
         self.assertEqual((s.active, s.stage), (True, 1))
         check_exit(s, Bar(T0 + 60, 103, 104, 102, 103, 1, 0.2), 17.5)
         self.assertEqual((s.end, s.out), ("back_tp1", 103))
+
+
+class SameSide(unittest.TestCase):
+    """ไม้ฝั่งเดียวกันต้องรอให้ไม้ที่ถืออยู่ถึง TP2"""
+
+    def test_the_chart_opens_a_same_side_signal_only_after_tp2(self):
+        bars, later = walk(40000), 0
+        every = signals(bars, RULE["signal"], RULE["orders"], every=True)
+        found = {s.opened: s for s in signals(bars, RULE["signal"], RULE["orders"])}
+        for s in every:
+            held = [x for x in found.values() if x.opened < s.opened and (x.closed or 10**12) > s.signal_t]
+            same = [x for x in held if x.side == s.side]
+            fits = (len(held) < 4 and all(5 <= x.side * (s.entry - x.entry) <= 10 for x in held if x.side != s.side)
+                    and all(len(x.hit_t) >= 2 and x.hit_t[1] <= s.signal_t for x in same))
+            self.assertEqual(s.opened in found, fits)
+            later += bool(fits and same)
+        self.assertGreater(later, 5)
+
+    def test_bot_and_chart_take_the_same_signals(self):
+        cfg = {**RULE, "replay": {**RULE["replay"], "slippage": 0.0}}
+        blocked = 0
+        for seed in range(25):
+            bars = walk(1100, seed)
+            chart = signals(bars, cfg["signal"], cfg["orders"], xcfg=cfg["exits"])
+            done, why = replay(bars, signals(bars, cfg["signal"], cfg["orders"], every=True), cfg, 1e9, 100.0)
+            self.assertEqual({s.opened: s.number for s in chart if not s.active}, {leg.open_t: leg.number for leg, *_ in done})
+            blocked += why.get("same_side", 0)
+        self.assertGreater(blocked, 20)
+
+    def test_the_live_bot_waits_for_tp2_of_the_held_order(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        mt5, events = FakeMT5(), []
+        bot = Live(RULE, mt5, True, clock=lambda: mt5.now, folder=Path(tmp.name))
+        bot.log = lambda event, **data: events.append(data.get("why") or event)
+
+        def enter(n, price):
+            mt5.now, mt5.bid, mt5.ask = T0 + 600 * n + 2, price - 0.2, price
+            bot.enter(sig(LONG, price, T0 + 600 * n))
+            return events[-1]
+
+        self.assertEqual([enter(1, 100.0), enter(2, 108.0)], ["order", "same_side"])
+        mt5.bid, mt5.ask = 110.0, 110.2
+        bot.manage()
+        self.assertEqual(enter(3, 108.0), "order")
+        self.assertEqual(enter(4, 109.0), "same_side")  # ไม้ที่สองยังไม่ถึง TP2
+
+    def test_the_rule_needs_the_exit_rule(self):
+        with self.assertRaises(SystemExit):
+            check({**RULE, "exits": {**RULE["exits"], "enabled": False}})
 
 
 class Gate(unittest.TestCase):

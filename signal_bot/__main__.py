@@ -178,7 +178,10 @@ class Live:
                else entry_block(self.cfg, now, sig, q.bid, q.ask,
                                 [at_risk(p.side, p.open_price, p.stop_price) for p in held],
                                 [(p.side, signal_price(self.cfg, legs[p.id]) if p.id in legs else p.open_price) for p in held],
-                                day_start, pnl, self.info.trade_contract_size))
+                                day_start, pnl, self.info.trade_contract_size,
+                                # ไม้ที่ไม่มีใน state.json: SL ที่ทุนหรือดีกว่า = ถือว่าถึง TP2 แล้ว
+                                [p.side for p in held if not (legs[p.id].stage >= 1 if p.id in legs
+                                                              else at_risk(p.side, p.open_price, p.stop_price) == 0)]))
         if why:
             self.log("skip", why=why, **plan)
             return
@@ -209,7 +212,8 @@ class Live:
         self.log("start", symbol=self.symbol, timeframe=self.cfg["run"]["timeframe"], lot=self.cfg["orders"]["lot"],
                  tp=self.cfg["orders"]["targets"][self.cfg["orders"]["target"] - 1], sl=self.cfg["orders"]["sl"],
                  max_open=self.cfg["signal"]["max_open"],
-                 opposite_between_tp=self.cfg["signal"]["opposite_between_tp"], exits=self.cfg["exits"],
+                 opposite_between_tp=self.cfg["signal"]["opposite_between_tp"],
+                 same_side_after_tp2=self.cfg["signal"]["same_side_after_tp2"], exits=self.cfg["exits"],
                  daily_loss_limit_pct=self.cfg["risk"]["daily_loss_limit_pct"])
         while True:
             try:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from lab_bot.book import minutes, utc_minute
 
-from .engine import LONG, Bar, Signal, opposite_ok
+from .engine import LONG, Bar, Signal, opposite_ok, same_side_ok
 from .exits import at_risk, protection, stage_at
 
 DAY = 86400
@@ -46,9 +46,10 @@ def signal_price(cfg: dict, leg: Leg) -> float:
 
 
 def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held: list[float],
-                sides: list[tuple[int, float]], day_start: float, day_pnl: float, contract: float) -> str:
+                sides: list[tuple[int, float]], day_start: float, day_pnl: float, contract: float,
+                waiting: list[int] = ()) -> str:
     """เหตุผลที่ห้ามเข้า ("" = เข้าได้) · held = ระยะที่ยังขาดทุนได้ของไม้ที่บอทถืออยู่ (exits.at_risk)
-    sides = (ฝั่ง, ราคาของสัญญาณ) ของไม้เดียวกันนั้น"""
+    sides = (ฝั่ง, ราคาของสัญญาณ) ของไม้เดียวกันนั้น · waiting = ฝั่งของไม้ที่ยังไม่ถึง TP2"""
     r, o = cfg["risk"], cfg["orders"]
     if utc_minute(now) > minutes(r["last_entry_utc"]):
         return "session"
@@ -58,6 +59,8 @@ def entry_block(cfg: dict, now: float, sig: Signal, bid: float, ask: float, held
         return "max_open"
     if not opposite_ok(cfg["signal"], o, sig.side, sig.entry, sides):  # ราคาของสัญญาณ = ตัดสินเหมือนกราฟเสมอ
         return "opposite"
+    if not same_side_ok(cfg["signal"], sig.side, waiting):
+        return "same_side"
     price = ask if sig.side == LONG else bid
     if abs(price - sig.entry) > o["max_entry_gap"]:
         return "price_moved"
@@ -119,7 +122,8 @@ def replay(bars: list[Bar], sigs: list[Signal], cfg: dict, balance: float, contr
             held = [at_risk(x.side, x.entry, protection(cfg, x)[0]) for x in legs]
             sides = [(x.side, signal_price(cfg, x)) for x in legs]
             why = "halted" if halted else entry_block(cfg, bar.t, sig, bar.open, bar.open + bar.spread, held, sides,
-                                                      day_start, balance - day_start, contract)
+                                                      day_start, balance - day_start, contract,
+                                                      [x.side for x in legs if x.stage < 1])
             if why:
                 blocked[why] = blocked.get(why, 0) + 1
             else:
